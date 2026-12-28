@@ -1,0 +1,620 @@
+#include "Game/TerraGameSubsystem.h"
+
+#include "Game/TerraGameData.h"
+#include "Character/TerraCharacter.h"
+#include "HAL/IConsoleManager.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Physics/TerraPropsActor.h"
+#include "Game/TerraEnvironment.h"
+#include "Game/TerraGrade.h"
+#include "Game/TerraPlaceables.h"
+#include "Game/TerraSoil.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "TerraWorldSubsystem.h"
+#include "Vehicles/TerraVehicleActor.h"
+
+#define LOCTEXT_NAMESPACE "TerraGame"
+
+namespace TerraEconomy
+{
+constexpr float ResaleFactor = 0.6f;
+
+bool Sellable(int32 S) { return FTerraGameData::Get().PricePerTonne[S] > 0.0; }
+}
+
+UTerraWorldSubsystem* UTerraGameSubsystem::World() const { return GetWorld()->GetSubsystem<UTerraWorldSubsystem>(); }
+bool UTerraGameSubsystem::Running() const { const UTerraWorldSubsystem* W = World(); return W && W->IsRunning(); }
+
+void UTerraGameSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+    Super::Initialize(Collection);
+    BuildShop();
+    BuildMissions();
+    OnLookChanged.AddWeakLambda(this, [this]()
+    {
+        if (ATerraCharacter* C = Character.Get()) { C->ApplyLook(PlayerLook); }
+    });
+}
+
+bool UTerraGameSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+    return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId UTerraGameSubsystem::GetStatId() const
+{
+    RETURN_QUICK_DECLARE_CYCLE_STAT(UTerraGameSubsystem, STATGROUP_Tickables);
+}
+
+void UTerraGameSubsystem::Notify(const FText& Message, bool bWarning)
+{
+    UE_LOG(LogTerra, Log, TEXT("%s%s"), bWarning ? TEXT("[!] ") : TEXT(""), *Message.ToString());
+    OnNotice.Broadcast(Message, bWarning);
+}
+
+// ---------------------------------------------------------------- shop and economy
+
+void UTerraGameSubsystem::BuildShop()
+{
+    ShopItems = FTerraGameData::Get().Shop;
+}
+
+bool UTerraGameSubsystem::Spend(int32 Amount)
+{
+    if (Amount < 0 || Amount > Balance) { return false; }
+    Balance -= Amount;
+    OnMoney.Broadcast(Balance);
+    return true;
+}
+
+void UTerraGameSubsystem::Earn(int32 Amount, const FText& Reason)
+{
+    if (Amount <= 0) { return; }
+    Balance = int32(FMath::Min<int64>(int64(Balance) + Amount, MAX_int32));
+    OnMoney.Broadcast(Balance);
+    Notify(FText::Format(LOCTEXT("Earned", "+{0} € ({1})"), FText::AsNumber(Amount), Reason));
+}
+
+int32 UTerraGameSubsystem::NumMachines() const
+{
+    int32 N = 0;
+    if (const UTerraWorldSubsystem* W = World())
+    {
+        for (const TWeakObjectPtr<ATerraVehicleActor>& V : W->Vehicles())
+        {
+            if (V.IsValid() && !MissionVehicles.Contains(V)) { ++N; }
+        }
+    }
+    return N;
+}
+
+int32 UTerraGameSubsystem::DeliveryFee() const { return 500 + 150 * NumMachines(); }
+
+#if !UE_BUILD_SHIPPING
+static FAutoConsoleCommandWithWorldAndArgs BuyCommand(TEXT("terra.Buy"), TEXT("Buys a shop item by id, for tests."), FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
+{
+    if (UTerraGameSubsystem* G = W ? W->GetSubsystem<UTerraGameSubsystem>() : nullptr; G && Args.Num() > 0) { G->Buy(FName(*Args[0])); }
+}));
+#endif
+
+bool UTerraGameSubsystem::Buy(FName ItemId)
+{
+    const FTerraShopItem* Item = ShopItems.FindByPredicate([ItemId](const FTerraShopItem& I) { return I.Id == ItemId; });
+    if (!Item || !Running()) { return false; }
+    const int32 Total = Item->Price + (Item->bIsVehicle ? DeliveryFee() : 0);
+    if (Balance < Total)
+    {
+        Notify(FText::Format(LOCTEXT("NoMoney", "Dinheiro insuficiente: precisas de {0} €."), FText::AsNumber(Total)), true);
+        return false;
+    }
+    if (!Item->bIsVehicle)
+    {
+        CancelPlacement();
+        PlacingId = ItemId;
+        PlaceHeight = 0.f;
+        PlaceBank = 0.f;
+        const ETerraPlaceable Type = ItemId == TEXT("Conveyor") ? ETerraPlaceable::Conveyor
+            : ItemId == TEXT("Crusher") ? ETerraPlaceable::Crusher
+            : ItemId == TEXT("Pump") ? ETerraPlaceable::Pump : ETerraPlaceable::Stake;
+        Ghost = SpawnPlaceable(static_cast<uint8>(Type), FTransform(PoiLocation(terra::MapPoi::Depot)), false);
+        if (Ghost) { Ghost->Build(Type, true); Ghost->SetActorHiddenInGame(true); }
+        Notify(LOCTEXT("PlaceHelp", "Posiciona: clique/Enter confirma, botão direito cancela, [ ] roda."));
+        return true;
+    }
+    if (NumMachines() >= MaxMachines)
+    {
+        Notify(LOCTEXT("Fleet", "Já tens o número máximo de máquinas (20)."), true);
+        return false;
+    }
+    ATerraVehicleActor* V = DeliverVehicle(Item->Vehicle);
+    if (!V) { return false; }
+    Delivered = V;
+    Balance -= Total;
+    OnMoney.Broadcast(Balance);
+    Notify(FText::Format(LOCTEXT("Delivered", "{0} entregue no estaleiro: segue a marca no ecrã ou vê o mapa (M)."), Item->Name));
+    return true;
+}
+
+ATerraVehicleActor* UTerraGameSubsystem::DeliverVehicle(ETerraVehicle Type)
+{
+    const FVector Depot = PoiLocation(terra::MapPoi::Depot);
+    FVector Where = Depot;
+    for (int32 K = 0; K < 40; ++K)
+    {
+        const float Angle = K * PI / 4.f + (K / 8) * 0.4f;
+        const float Radius = 900.f + (K / 8) * 700.f;
+        Where = Depot + FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
+        bool bFree = !Props() || (Props()->LooseRocks(Where, 500.f) == 0 && Props()->StandingTrees(Where, 500.f) == 0);
+        for (const TWeakObjectPtr<ATerraVehicleActor>& V : World()->Vehicles())
+        {
+            if (V.IsValid() && V->Core() && FVector::Dist2D(TerraUnits::ToUE(V->Core()->ModelTransform().pos), Where) < 700.f) { bFree = false; break; }
+        }
+        if (bFree) { break; }
+    }
+    return World()->SpawnVehicle(Type, GroundAt(Where, 0.1f), 0.f);
+}
+
+void UTerraGameSubsystem::DestroyVehicle(ATerraVehicleActor* Vehicle)
+{
+    if (!Vehicle) { return; }
+    if (Vehicle->Driver()) { Vehicle->Exit(); }
+    MissionVehicles.Remove(Vehicle);
+    Paints.Remove(Vehicle);
+    SellDwell.Remove(Vehicle);
+    Vehicle->ReleaseSimulation();
+    World()->UnregisterVehicle(Vehicle);
+    Vehicle->Destroy();
+}
+
+int32 UTerraGameSubsystem::ResaleValue(const ATerraVehicleActor* Vehicle) const
+{
+    if (!Vehicle) { return 0; }
+    for (const FTerraShopItem& I : ShopItems)
+    {
+        if (I.bIsVehicle && I.Vehicle == Vehicle->VehicleType) { return int32(I.Price * TerraEconomy::ResaleFactor); }
+    }
+    return 0;
+}
+
+bool UTerraGameSubsystem::SellVehicle(ATerraVehicleActor* Vehicle)
+{
+    if (!Running() || !Vehicle || !Vehicle->Core() || Vehicle->Driver() || MissionVehicles.Contains(Vehicle)) { return false; }
+    float Radius = 0.f;
+    const FVector Depot = PoiLocation(terra::MapPoi::Depot, &Radius);
+    if (FVector::Dist2D(TerraUnits::ToUE(Vehicle->Core()->ModelTransform().pos), Depot) > (Radius + 15.f) * 100.f)
+    {
+        Notify(LOCTEXT("SellAtDepot", "Só podes vender máquinas no estaleiro."), true);
+        return false;
+    }
+    const int32 Value = ResaleValue(Vehicle);
+    DestroyVehicle(Vehicle);
+    Earn(Value, LOCTEXT("Resale", "venda de máquina"));
+    return true;
+}
+
+bool UTerraGameSubsystem::Refuel(ATerraVehicleActor* Vehicle)
+{
+    if (!Running() || !Vehicle || !Vehicle->Core()) { return false; }
+    const FVector At = TerraUnits::ToUE(Vehicle->Core()->ModelTransform().pos);
+    float DepotR = 0.f, ShopR = 0.f;
+    const FVector Depot = PoiLocation(terra::MapPoi::Depot, &DepotR);
+    const FVector Store = PoiLocation(terra::MapPoi::Shop, &ShopR);
+    if (FVector::Dist2D(At, Depot) > (DepotR + 15.f) * 100.f && FVector::Dist2D(At, Store) > (ShopR + 15.f) * 100.f)
+    {
+        Notify(LOCTEXT("FuelWhere", "Só podes abastecer no estaleiro ou na loja."), true);
+        return false;
+    }
+    const float Missing = 1.f - FMath::Clamp(Vehicle->Core()->Telemetry().fuel, 0.f, 1.f);
+    const FTerraShopItem* Machine = FTerraGameData::Get().Find(Vehicle->VehicleType);
+    const int32 Cost = Machine ? FMath::CeilToInt32(Missing * Machine->TankCost) : 0;
+    if (!Spend(Cost))
+    {
+        Notify(LOCTEXT("FuelMoney", "Dinheiro insuficiente para abastecer."), true);
+        return false;
+    }
+    Vehicle->Core()->SetFuel(1.f);
+    Notify(FText::Format(LOCTEXT("Fuelled", "Depósito cheio (-{0} €)."), FText::AsNumber(Cost)));
+    return true;
+}
+
+void UTerraGameSubsystem::PaintVehicle(ATerraVehicleActor* Vehicle, const FLinearColor& Color)
+{
+    if (!Vehicle) { return; }
+    Vehicle->SetPaint(Color);
+    Paints.Add(Vehicle, Color);
+}
+
+int32 UTerraGameSubsystem::SellLoad(const terra::SoilLoad& Load)
+{
+    double Value = SaleCarry;
+    for (int32 S = 0; S < terra::kSoilCount; ++S)
+    {
+        const double Kg = TerraSoil::DryMass(Load, S);
+        Value += Kg * 0.001 * FTerraGameData::Get().PricePerTonne[S];
+        if (S >= static_cast<int32>(terra::ESoil::CoalOre)) { OreSoldKg += Kg; }
+    }
+    const int32 Paid = int32(FMath::FloorToDouble(Value));
+    SaleCarry = Value - Paid;
+    if (Paid > 0) { Earn(Paid, LOCTEXT("OreSale", "venda de material")); }
+    return Paid;
+}
+
+void UTerraGameSubsystem::TickSelling(float Dt)
+{
+    float Radius = 0.f;
+    const FVector Sell = PoiLocation(terra::MapPoi::SellPoint, &Radius);
+    for (const TWeakObjectPtr<ATerraVehicleActor>& Weak : World()->Vehicles())
+    {
+        ATerraVehicleActor* V = Weak.Get();
+        if (!V || !V->Core()) { continue; }
+        const terra::SoilLoad& Load = V->Core()->Load();
+        float Good = 0.f;
+        for (int32 S = 0; S < terra::kSoilCount; ++S) { if (TerraEconomy::Sellable(S)) { Good += Load.volume[S]; } }
+        const bool bReady = Load.Total() > 0.05f && Good >= 0.25f * Load.Total()
+            && FMath::Abs(V->Core()->Telemetry().speed) < 0.5f
+            && FVector::Dist2D(TerraUnits::ToUE(V->Core()->ModelTransform().pos), Sell) < Radius * 100.f;
+        float& Dwell = SellDwell.FindOrAdd(Weak);
+        Dwell = bReady ? Dwell + Dt : 0.f;
+        if (Dwell < 1.5f) { continue; }
+        Dwell = 0.f;
+        terra::SoilLoad Taken = V->Core()->TakeLoad();
+        SellLoad(Taken);
+        // Whatever the buyer does not want goes to the spoil heap beside the hopper.
+        for (int32 S = 0; S < terra::kSoilCount; ++S) { if (TerraEconomy::Sellable(S)) { Taken.volume[S] = 0.f; } }
+        if (Taken.Total() > 0.f)
+        {
+            World()->Terrain().Deposit(TerraUnits::ToCore(GroundAt(Sell + FVector(0.f, (Radius + 3.f) * 100.f, 0.f))), 2.f, Taken);
+        }
+    }
+}
+
+void UTerraGameSubsystem::RouteDischarge(const FVector& Where, const terra::SoilLoad& Load, const ATerraPlaceable* From)
+{
+    if (!Running() || Load.Total() <= 0.f) { return; }
+    for (ATerraPlaceable* P : Placeables)
+    {
+        if (P && P != From && FVector::Dist2D(P->IntakePoint(), Where) < 160.f && P->Accept(Load)) { return; }
+    }
+    float Radius = 0.f;
+    const FVector Sell = PoiLocation(terra::MapPoi::SellPoint, &Radius);
+    bool bValue = false;
+    for (int32 S = 0; S < terra::kSoilCount; ++S) { bValue |= TerraEconomy::Sellable(S) && Load.volume[S] > 0.f; }
+    if (bValue && FVector::Dist2D(Where, Sell) < Radius * 100.f)
+    {
+        SellLoad(Load);
+        terra::SoilLoad Rest = Load;
+        for (int32 S = 0; S < terra::kSoilCount; ++S) { if (TerraEconomy::Sellable(S)) { Rest.volume[S] = 0.f; } }
+        if (Rest.Total() > 0.f)
+        {
+            World()->Terrain().Deposit(TerraUnits::ToCore(GroundAt(Sell + FVector(0.f, (Radius + 3.f) * 100.f, 0.f))), 2.f, Rest);
+        }
+        return;
+    }
+    World()->Terrain().Deposit(TerraUnits::ToCore(Where), 0.7f, Load);
+}
+
+// ---------------------------------------------------------------- session, player, helpers
+
+FVector UTerraGameSubsystem::GroundAt(const FVector& P, float LiftMetres) const
+{
+    if (!Running()) { return P; }
+    const float H = World()->Terrain().HeightAt(float(P.X * 0.01), float(P.Y * 0.01));
+    return FVector(P.X, P.Y, (H + LiftMetres) * 100.0);
+}
+
+FVector UTerraGameSubsystem::PoiLocation(terra::MapPoi::Type Type, float* OutRadius) const
+{
+    for (const terra::MapPoi& P : World()->Pois())
+    {
+        if (P.type == Type)
+        {
+            if (OutRadius) { *OutRadius = P.radius; }
+            return TerraUnits::ToUE(P.pos);
+        }
+    }
+    // Flat test maps have no POIs: use the map centre.
+    if (OutRadius) { *OutRadius = 10.f; }
+    const terra::ITerrain& T = World()->Terrain();
+    const terra::Vec3 O = T.Origin();
+    return GroundAt(FVector(O.x + T.CellsX() * T.CellSize() * 0.5f, O.y + T.CellsY() * T.CellSize() * 0.5f, 0.f) * 100.0);
+}
+
+ATerraCharacter* UTerraGameSubsystem::SpawnCharacter(APlayerController* Player, const FVector& Location, float Yaw)
+{
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    ATerraCharacter* C = GetWorld()->SpawnActor<ATerraCharacter>(ATerraCharacter::StaticClass(), Location, FRotator(0.f, Yaw, 0.f), Params);
+    Character = C;
+    if (C)
+    {
+        if (Player) { Player->Possess(C); Player->SetControlRotation(FRotator(-10.f, Yaw, 0.f)); }
+        C->ApplyLook(PlayerLook);
+    }
+    return C;
+}
+
+void UTerraGameSubsystem::BeginSession(APlayerController* Player)
+{
+    if (bSessionStarted || !Running()) { return; }
+    bSessionStarted = true;
+    Environment = GetWorld()->SpawnActor<ATerraEnvironment>();
+    Grade = GetWorld()->SpawnActor<ATerraGradeActor>();
+
+    float Radius = 0.f;
+    const FVector CrusherAt = PoiLocation(terra::MapPoi::Crusher, &Radius);
+    if (ATerraPlaceable* C = SpawnPlaceable(static_cast<uint8>(ETerraPlaceable::Crusher), FTransform(GroundAt(CrusherAt)), true))
+    {
+        Placeables.Add(C);
+    }
+    const FVector Depot = PoiLocation(terra::MapPoi::Depot);
+    DeliverVehicle(ETerraVehicle::Dozer);
+    SpawnCharacter(Player, GroundAt(Depot, 1.f), 0.f);
+    if (FParse::Param(FCommandLine::Get(), TEXT("TerraSmoke"))) { TickSmoke(0.f); }
+    Notify(LOCTEXT("Welcome", "Bem-vindo à Terra Bruta. J abre as missões, B a loja, F entra nas máquinas."));
+}
+
+void UTerraGameSubsystem::ToggleEnterVehicle(APlayerController* Player)
+{
+    if (!Player) { return; }
+    if (ATerraVehicleActor* V = Cast<ATerraVehicleActor>(Player->GetPawn()))
+    {
+        V->Exit();
+        if (ATerraCharacter* C = Cast<ATerraCharacter>(Player->GetPawn())) { C->SetSeated(nullptr); }
+        return;
+    }
+    if (ATerraCharacter* C = Cast<ATerraCharacter>(Player->GetPawn()))
+    {
+        if (ATerraVehicleActor* V = C->NearestVehicle())
+        {
+            if (V->Enter(C)) { C->SetSeated(V); }
+            else { Notify(LOCTEXT("Occupied", "Essa máquina está ocupada."), true); }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- grade and placement
+
+void UTerraGameSubsystem::AddGradeStake(const FTransform& T)
+{
+    if (Stakes.Num() >= 256) { return; }
+    Stakes.Insert(T, TerraGradeLine::Place(Stakes, T.GetLocation()));
+    if (Grade) { Grade->SetStakes(Stakes); }
+}
+
+void UTerraGameSubsystem::ClearGradeStakes()
+{
+    Stakes.Reset();
+    if (Grade) { Grade->SetStakes(Stakes); if (Running()) { Grade->Redraw(World()->Terrain()); } }
+}
+
+bool UTerraGameSubsystem::SampleGrade(const terra::Vec3& Blade, terra::Vec3& OutPoint, terra::Vec3& OutNormal) const
+{
+    return Grade && (TerraGradeLine::SampleArea(Grade->Area, Blade, OutPoint, OutNormal) || TerraGradeLine::Sample(Grade->Line, Blade, OutPoint, OutNormal));
+}
+
+ATerraPlaceable* UTerraGameSubsystem::SpawnPlaceable(uint8 Type, const FTransform& T, bool bFixed)
+{
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    ATerraPlaceable* P = GetWorld()->SpawnActor<ATerraPlaceable>(ATerraPlaceable::StaticClass(), T, Params);
+    if (P)
+    {
+        P->bFixed = bFixed;
+        P->Build(static_cast<ETerraPlaceable>(Type), false);
+    }
+    return P;
+}
+
+void UTerraGameSubsystem::UpdatePlacement(const FVector& ViewOrigin, const FVector& ViewDir)
+{
+    if (!IsPlacing() || !Ghost || !Running()) { return; }
+    const terra::ITerrain& T = World()->Terrain();
+    const terra::TerrainHit Hit = T.Raycast(TerraUnits::ToCore(ViewOrigin), TerraUnits::DirToCore(ViewDir), 80.f);
+    Ghost->SetActorHiddenInGame(!Hit.hit);
+    bPlaceValid = false;
+    if (!Hit.hit) { return; }
+
+    const bool bStake = Ghost->Type == ETerraPlaceable::Stake;
+    const FVector Point = TerraUnits::ToUE(Hit.point);
+    PlaceTransform = FTransform(FRotator(0.f, PlaceYaw, bStake ? PlaceBank : 0.f),
+                                Point + FVector(0.f, 0.f, bStake ? PlaceHeight * 100.f : 0.f));
+    Ghost->SetActorTransform(PlaceTransform);
+
+    const terra::Vec3 O = T.Origin();
+    const float X = Hit.point.x - O.x, Y = Hit.point.y - O.y;
+    bool bValid = X > 4.f && Y > 4.f && X < (T.CellsX() - 1) * T.CellSize() - 4.f && Y < (T.CellsY() - 1) * T.CellSize() - 4.f;
+    if (bValid && !bStake)
+    {
+        const terra::TerrainSample S = T.Sample(Hit.point.x, Hit.point.y);
+        bValid = S.normal.z > 0.9f;
+        if (Ghost->Type == ETerraPlaceable::Pump) { bValid = bValid && (S.waterDepth > 0.02f || S.moisture > 0.75f); }
+        else { bValid = bValid && S.waterDepth < 0.1f; }
+        for (const ATerraPlaceable* P : Placeables)
+        {
+            if (P && FVector::Dist2D(P->GetActorLocation(), Point) < (P->FootprintRadius() + Ghost->FootprintRadius()) * 100.f) { bValid = false; }
+        }
+        for (const TWeakObjectPtr<ATerraVehicleActor>& V : World()->Vehicles())
+        {
+            if (V.IsValid() && V->Core() && FVector::Dist2D(TerraUnits::ToUE(V->Core()->ModelTransform().pos), Point) < (Ghost->FootprintRadius() + 3.f) * 100.f) { bValid = false; }
+        }
+    }
+    bPlaceValid = bValid;
+    Ghost->SetGhostValid(bValid);
+}
+
+void UTerraGameSubsystem::ConfirmPlacement()
+{
+    if (!IsPlacing() || !Ghost) { return; }
+    if (!bPlaceValid) { Notify(LOCTEXT("BadSpot", "Não é possível colocar aqui."), true); return; }
+    const FTerraShopItem* Item = ShopItems.FindByPredicate([this](const FTerraShopItem& I) { return I.Id == PlacingId; });
+    if (!Item || !Spend(Item->Price)) { CancelPlacement(); return; }
+    const ETerraPlaceable Type = Ghost->Type;
+    bPlaceValid = false;
+    if (Type == ETerraPlaceable::Stake) { AddGradeStake(PlaceTransform); return; }   // keep placing
+    if (ATerraPlaceable* P = SpawnPlaceable(static_cast<uint8>(Type), PlaceTransform, false)) { Placeables.Add(P); }
+    if (Type != ETerraPlaceable::Conveyor) { CancelPlacement(); }
+}
+
+void UTerraGameSubsystem::CancelPlacement()
+{
+    PlacingId = NAME_None;
+    bPlaceValid = false;
+    if (Ghost) { Ghost->Destroy(); Ghost = nullptr; }
+}
+
+bool UTerraGameSubsystem::RemovePlaceableAt(const FVector& ViewOrigin, const FVector& ViewDir)
+{
+    if (!Running()) { return false; }
+    const terra::TerrainHit Hit = World()->Terrain().Raycast(TerraUnits::ToCore(ViewOrigin), TerraUnits::DirToCore(ViewDir), 80.f);
+    if (!Hit.hit) { return false; }
+    const FVector Point = TerraUnits::ToUE(Hit.point);
+    const int32 Looked = StakeAt(ViewOrigin, ViewDir);
+    for (int32 I = 0; I < Stakes.Num(); ++I)
+    {
+        if (I == Looked || (Looked == INDEX_NONE && FVector::Dist2D(Stakes[I].GetLocation(), Point) < 120.f))
+        {
+            Stakes.RemoveAt(I);
+            if (Grade) { Grade->SetStakes(Stakes); Grade->Redraw(World()->Terrain()); }
+            return true;
+        }
+    }
+    for (int32 I = 0; I < Placeables.Num(); ++I)
+    {
+        ATerraPlaceable* P = Placeables[I];
+        if (!P || P->bFixed) { continue; }
+        const FVector A = P->GetActorLocation();
+        const FVector B = P->Type == ETerraPlaceable::Conveyor ? A + P->GetActorForwardVector() * ATerraPlaceable::BeltLength * 100.f : A;
+        const FVector Flat(Point.X, Point.Y, A.Z);
+        if (FMath::PointDistToSegment(Flat, A, FVector(B.X, B.Y, A.Z)) > P->FootprintRadius() * 100.f + 50.f) { continue; }
+        static const FName Ids[] = { TEXT("Conveyor"), TEXT("Crusher"), TEXT("Pump") };
+        const FName Id = Ids[FMath::Clamp(int32(P->Type), 0, 2)];
+        const FTerraShopItem* Item = ShopItems.FindByPredicate([Id](const FTerraShopItem& S) { return S.Id == Id; });
+        P->Flush();
+        P->Destroy();
+        Placeables.RemoveAt(I);
+        if (Item) { Earn(int32(Item->Price * TerraEconomy::ResaleFactor), LOCTEXT("Removed", "equipamento recolhido")); }
+        return true;
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------- tow chain
+
+ATerraPropsActor* UTerraGameSubsystem::Props() const
+{
+    if (!PropsActor.IsValid())
+    {
+        for (TActorIterator<ATerraPropsActor> It(GetWorld()); It; ++It) { PropsActor = *It; break; }
+    }
+    return PropsActor.Get();
+}
+
+void UTerraGameSubsystem::ToggleTowChain(ATerraVehicleActor* Vehicle)
+{
+    if (!Running() || !Props()) { return; }
+    if (TowRope != 0)
+    {
+        Props()->DetachRope(TowRope);
+        TowRope = 0;
+        Notify(LOCTEXT("Unhooked", "Corrente solta."));
+        return;
+    }
+    if (!Vehicle || !Vehicle->Core()) { return; }
+    const terra::Vec3 From = Vehicle->Core()->ModelTransform().ToWorld(Vehicle->Core()->HitchLocal());
+    ATerraVehicleActor* Other = nullptr;
+    terra::Vec3 To;
+    float Best = 12.f;
+    for (const TWeakObjectPtr<ATerraVehicleActor>& V : World()->Vehicles())
+    {
+        if (!V.IsValid() || V.Get() == Vehicle || !V->Core()) { continue; }
+        const terra::Vec3 Hook = V->Core()->ModelTransform().ToWorld(V->Core()->HitchLocal());
+        const float D = terra::Length(Hook - From);
+        if (D < Best) { Best = D; Other = V.Get(); To = Hook; }
+    }
+    if (!Other) { Notify(LOCTEXT("NoHook", "Nenhuma máquina ao alcance da corrente (12 m)."), true); return; }
+    TowRope = Props()->AttachRope(Vehicle->Core()->Chassis(), TerraUnits::ToUE(From), Other->Core()->Chassis(),
+        TerraUnits::ToUE(To), FMath::Max(3.f, Best + 0.3f) * 100.f, 600000.f);
+    TowA = Vehicle;
+    TowB = Other;
+    if (TowRope != 0) { Notify(LOCTEXT("Hooked", "Corrente presa.")); }
+}
+
+void UTerraGameSubsystem::TickTow()
+{
+    if (!Props()) { return; }
+    terra::BodyId A = 0, B = 0;
+    const int32 Rope = Props()->CurrentRope(A, B);
+    if (Rope == 0 && TowRope != 0) { Notify(LOCTEXT("Snapped", "A corrente partiu-se."), true); }
+    if (Rope != 0 && Rope != TowRope)
+    {
+        // Restored by a loaded game: find the machines at its ends again.
+        TowA.Reset();
+        TowB.Reset();
+        for (const TWeakObjectPtr<ATerraVehicleActor>& V : World()->Vehicles())
+        {
+            if (!V.IsValid() || !V->Core()) { continue; }
+            if (V->Core()->Chassis() == A) { TowA = V; }
+            if (V->Core()->Chassis() == B) { TowB = V; }
+        }
+    }
+    TowRope = Rope;
+}
+
+// ---------------------------------------------------------------- weather and tick
+
+void UTerraGameSubsystem::SetWeather(float RainMmPerHour)
+{
+    Rain = FMath::Clamp(RainMmPerHour, 0.f, 100.f);
+    if (Running()) { World()->Terrain().SetRain(Rain); }
+}
+
+void UTerraGameSubsystem::Tick(float DeltaTime)
+{
+    Super::Tick(DeltaTime);
+    if (!bSessionStarted || !Running()) { return; }
+
+    if (Delivered.IsValid() && Delivered->Driver()) { Delivered.Reset(); }
+    Hours = FMath::Fmod(Hours + DeltaTime / 120.f, 24.f);   // a day lasts 48 minutes
+    if (Environment)
+    {
+        Environment->Apply(Hours, Rain);
+        FVector Around = PoiLocation(terra::MapPoi::Depot);
+        if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+        {
+            FRotator Unused;
+            PC->GetPlayerViewPoint(Around, Unused);
+        }
+        Environment->TickRain(DeltaTime, Rain, Around);
+    }
+    for (ATerraPlaceable* P : Placeables) { if (P) { P->Operate(DeltaTime); } }
+    TickSelling(DeltaTime);
+    TickTow();
+    TickMissions(DeltaTime);
+
+    MissionTimer += DeltaTime;
+    if (MissionTimer >= 0.5f)
+    {
+        MissionTimer = 0.f;
+        if (Grade && Grade->Line.Num() > 0) { Grade->Redraw(World()->Terrain()); }
+    }
+    if (Smoke) { TickSmoke(DeltaTime); return; }
+    WeatherTimer -= DeltaTime;
+    if (WeatherTimer <= 0.f)
+    {
+        WeatherTimer = FMath::FRandRange(240.f, 480.f);
+        const bool bWet = Rain <= 0.f && FMath::FRand() < 0.3f;
+        SetWeather(bWet ? FMath::FRandRange(2.f, 25.f) : 0.f);
+        if (bWet) { Notify(LOCTEXT("RainStart", "Começou a chover.")); }
+    }
+    AutosaveTimer += DeltaTime;
+    if (AutosaveTimer >= 300.f)
+    {
+        AutosaveTimer = 0.f;
+        SaveGame(0);
+    }
+}
+
+#undef LOCTEXT_NAMESPACE

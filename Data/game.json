@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "shop": {
+    "Dozer": { "name": "Buldózer Gaterpilha G8", "description": "Empurra, nivela e escarifica.", "price": 45000, "tank_cost": 600 },
+    "Loader": { "name": "Pá carregadora JáCabe 45", "description": "Carrega camiões e tapetes.", "price": 38000, "tank_cost": 450 },
+    "Excavator": { "name": "Escavadora Komatudo 22", "description": "Escava valas e minério.", "price": 52000, "tank_cost": 550 },
+    "Truck": { "name": "Camião Vôvô 30T", "description": "Transporta grandes cargas em qualquer terreno.", "price": 48000, "tank_cost": 500 },
+    "Compactor": { "name": "Cilindro Bomassa 12", "description": "Endurece o piso das estradas.", "price": 30000, "tank_cost": 300 },
+    "Bike": { "name": "Mota Kawasuja 250", "description": "Para correr na pista.", "price": 6000, "tank_cost": 40 },
+    "Trailer": { "name": "Reboque Cargaburro", "description": "Atrelado de carga.", "price": 9000, "tank_cost": 0 },
+    "Conveyor": { "name": "Tapete transportador", "description": "Recolhe o material na entrada e despeja-o na ponta.", "price": 4000 },
+    "Crusher": { "name": "Britadeira", "description": "Transforma rocha em brita.", "price": 22000 },
+    "Pump": { "name": "Bomba de drenagem", "description": "Aspira água e descarrega-a a 25 m, na direção escolhida.", "price": 3000 },
+    "Stake": { "name": "Estaca de nivelamento", "description": "Define a superfície de uma estrada.", "price": 20 }
+  },
+  "price_per_tonne": { "Gravel": 8, "Rubble": 3, "CoalOre": 40, "IronOre": 70, "CopperOre": 130, "GoldOre": 900 }
+}

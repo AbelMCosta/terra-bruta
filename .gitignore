@@ -1,0 +1,27 @@
+# Only what is needed to work on the game. Everything else in the working folder stays private.
+/*
+!/.gitignore
+!/README.md
+!/CONTRIBUTING.md
+!/TerraBruta.uproject
+!/Assets/
+!/Config/
+!/Data/
+!/docs/
+!/Source/
+!/Tests/
+!/Tools/
+
+/docs/imagens/
+# Epic Games content: may not be redistributed. See CONTRIBUTING.md.
+/Tools/Editor/human/tex/
+TerraHumanMocapData.inl
+
+*.zip
+*.bak
+*.lock
+*.pyc
+__pycache__/
+*.sav
+*.tbs
+*.webp
