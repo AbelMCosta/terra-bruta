@@ -2,6 +2,8 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -261,16 +263,32 @@ void ATerraGradeActor::Redraw(const terra::ITerrain& Terrain)
     TArray<FVector> Verts[4];
     TArray<int32> Tris[4];
     constexpr int32 Lanes = 7;
+    // A square is only its outline, so the soil shows through. The line widens with distance from the eye, to stay about
+    // 3 pixels wide at 1080p instead of fading into the grass: 1.8 cm up to 6 m, 9 cm from 32 m on.
+    FVector Eye = FVector::ZeroVector;
+    FRotator Look;
+    const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+    if (Player) { Player->GetPlayerViewPoint(Eye, Look); }
+    const auto AddSquare = [&Verts, &Tris, &Eye, Player](int32 K, const FVector& C, const FVector& X, const FVector& Y)
+    {
+        const double Width = Player ? FMath::Clamp(FVector::Dist(Eye, C) * 0.0028, 1.8, 9.0) : 2.0; // cm
+        const double In = 1.0 - Width / 18.0;
+        const int32 First = Verts[K].Num();
+        Verts[K].Append({ C - X - Y, C + X - Y, C + X + Y, C - X + Y, C + (-X - Y) * In, C + (X - Y) * In, C + (X + Y) * In, C + (-X + Y) * In });
+        for (int32 E = 0; E < 4; ++E)
+        {
+            const int32 A = First + E, B = First + (E + 1) % 4;
+            // Both windings: visible from above and below.
+            Tris[K].Append({ A, B, A + 4, B, B + 4, A + 4, A, A + 4, B, B, A + 4, B + 4 });
+        }
+    };
     for (const FTerraAreaTile& A : AreaTiles)
     {
         const float Error = Terrain.HeightAt(A.Pos.X, A.Pos.Y) - A.Pos.Z;
         const int32 K = Error > 0.05f ? 0 : (Error < -0.05f ? 1 : 2);
-        const int32 First = Verts[K].Num();
         const FVector C = FVector(A.Pos) * 100.0 + FVector(0.0, 0.0, 4.0);
         const FVector X = FVector(1.f, 0.f, -A.Normal.X / A.Normal.Z) * 18.0, Y = FVector(0.f, 1.f, -A.Normal.Y / A.Normal.Z) * 18.0;
-        Verts[K].Append({ C - X - Y, C + X - Y, C - X + Y, C + X + Y });
-        Tris[K].Append({ First, First + 2, First + 1, First + 2, First + 3, First + 1,
-                         First, First + 1, First + 2, First + 2, First + 1, First + 3 });
+        AddSquare(K, C, X, Y);
     }
     for (int32 I = 0; I + 1 < Line.Num(); I += 2)
     {
@@ -287,14 +305,8 @@ void ATerraGradeActor::Redraw(const terra::ITerrain& Terrain)
             if (TerraGradeLine::SampleArea(Area, terra::Vec3(P.X, P.Y, 0.f), Point, Normal)) { continue; }
             const float Error = Terrain.HeightAt(P.X, P.Y) - (P.Z - 0.04f);
             const int32 K = Error > 0.05f ? 0 : (Error < -0.05f ? 1 : (Unfinished.IsValidIndex(I / 4) && Unfinished[I / 4] ? 3 : 2));
-            // Small separate tiles so the soil stays visible between them.
-            const int32 First = Verts[K].Num();
-            const FVector C = FVector(P) * 100.0;
-            const FVector X = FVector(Tangent) * 18.0, Y = FVector(Right) * 18.0;
-            Verts[K].Append({ C - X - Y, C + X - Y, C - X + Y, C + X + Y });
-            // Both windings: visible from above and below.
-            Tris[K].Append({ First, First + 2, First + 1, First + 2, First + 3, First + 1,
-                             First, First + 1, First + 2, First + 2, First + 1, First + 3 });
+            // Small separate squares so the soil stays visible between them.
+            AddSquare(K, FVector(P) * 100.0, FVector(Tangent) * 18.0, FVector(Right) * 18.0);
         }
     }
     for (int32 K = 0; K < 4; ++K)
