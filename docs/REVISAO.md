@@ -105,7 +105,7 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - **8 (lama):** um só monte; a verificação automática mede mal e vai ser corrigida.
 - **9 (porta e corrimãos):** feito: a porta da cabina desliza para trás. Falta vê-la no cilindro e no camião.
 - **10 (roupa):** feita nas dez pessoas. Falta: buraco da gola visto por quem conduz a olhar para baixo; dobra por baixo do cinto nos corpos largos.
-- **11 (água que escava):** física e primeiro aspeto no jogo: água castanha, espuma que segue a corrente, terra molhada a brilhar. Falta: salpicos quase invisíveis, interior do canal muito escuro, espuma demasiado lisa, marcas das lagartas aos quadrados na terra húmida, passos isolados de 4 a 5 ms. Só o terreno mexido se desgasta. Visto só em fotografias.
+- **11 (água que escava):** física e aspeto no jogo: névoa e salpicos, espuma que segue a corrente, ondas, lago com cor de terra, marcas das lagartas sem quadrados. Falta: névoa parecida com fumo ao longe, reflexos em faixas no pântano, contornos escuros finos nas marcas; processador a 12 a 15 ms durante uma cheia. Movimento visto só em oito fotografias seguidas.
 - **12 (primeiros passos):** feito; falta vê-lo jogado do início ao fim.
 - **15 (sons):** no jogo; ninguém os ouviu ainda.
 - **16 (mudar as teclas):** feito: 46 ações, aviso de tecla repetida, repor as de origem; brilho da imagem nas definições. O comando e as alavancas no rato não mudam.

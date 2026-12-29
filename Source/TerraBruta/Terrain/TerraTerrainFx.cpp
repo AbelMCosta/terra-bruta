@@ -90,6 +90,7 @@ void ATerraTerrainActor::SetupFx()
     PrintMesh = NewMesh(TEXT("Prints"), PrintMaterial, false);
     for (int32 S = 1; S < kPrintSections; ++S) { PrintMesh->SetMaterial(S, PrintMaterial); }
     DustMesh->SetVisibility(false);
+    DustMesh->SetTranslucentSortPriority(1); // the lake behind a fall was drawn over its mist
 
     for (int32 Q = 0; Q < kQuadsPerSection; ++Q)
     {
@@ -134,28 +135,37 @@ void ATerraTerrainActor::AddPuff(const FVector& Pos, const FVector& Vel, float S
 void ATerraTerrainActor::EmitSpray(float Dt, const FVector& View)
 {
     constexpr double kSprayFar = 6500.0; // cm
-    constexpr int32 kMaxSpray = 130;
+    constexpr int32 kMaxSpray = 220;
     int32 Live = 0;
     for (const FDustPuff& P : Puffs) { Live += P.bWater; }
+    // What is near gets most of the drops: a flood that pours down a hillside would use them all up out of sight.
+    const auto Share = [&View](const FChunk& C) { return C.Spray.Num() == 0 ? 0.f : FMath::Min(C.Spray.Num(), 16) * FMath::Square(float(FMath::Clamp(1.0 - (FVector::Dist(C.Spray[0].Pos, View) - 1000.0) / kSprayFar, 0.0, 1.0))) * (FVector::DistSquared(C.Spray[0].Pos, View) < FMath::Square(2500.0) ? 4.f : 1.f); };
+    float All = 0.f;
+    for (const FChunk& C : Chunks) { All += Share(C); }
+    if (All <= 0.f) { return; }
     for (const FChunk& C : Chunks)
     {
-        if (C.Spray.Num() == 0 || FVector::DistSquared(C.Spray[0].Pos, View) > FMath::Square(kSprayFar + 1600.0)) { continue; }
-        SprayCarry += FMath::Min(C.Spray.Num() * 8.f, 110.f) * Dt;
+        const float Mine = Share(C);
+        if (Mine <= 0.f) { continue; }
+        SprayCarry += FMath::Min(Mine / All * 210.f, C.Spray.Num() * 14.f) * Dt;
         for (; SprayCarry >= 1.f; SprayCarry -= 1.f)
         {
-            const FSpray& S = C.Spray[Fx.RandHelper(C.Spray.Num())];
+            const FSpray& S1 = C.Spray[Fx.RandHelper(C.Spray.Num())];
+            const FSpray& S2 = C.Spray[Fx.RandHelper(C.Spray.Num())];
+            const FSpray& S = S1.Power > S2.Power ? S1 : S2; // more where it falls hardest
             if (Live >= kMaxSpray || Puffs.Num() >= kMaxPuffs || FVector::DistSquared(S.Pos, View) > FMath::Square(kSprayFar)) { continue; }
-            const bool bMist = Fx.FRand() < 0.3f;
+            // A quad of drops shows a whole burst of them, torn along its way; mist hangs over the place and drifts off.
+            const bool bMist = Fx.FRand() < 0.28f;
             FDustPuff P;
             P.bWater = true;
-            P.Pos = S.Pos + FVector(Fx.FRandRange(-20.f, 20.f), Fx.FRandRange(-20.f, 20.f), 2.f);
-            P.Vel = S.Flow * Fx.FRandRange(0.35f, 0.9f) + FVector(Fx.FRandRange(-45.f, 45.f), Fx.FRandRange(-45.f, 45.f), Fx.FRandRange(60.f, 210.f) * (0.5f + 0.5f * S.Power));
-            P.Tint = FMath::Lerp(FLinearColor(0.80f, 0.78f, 0.73f), S.Tint * 4.f, bMist ? 0.35f : 0.5f);
+            P.Pos = S.Pos + FVector(Fx.FRandRange(-20.f, 20.f), Fx.FRandRange(-20.f, 20.f), bMist ? 22.f : 10.f);
+            P.Vel = S.Flow * (bMist ? Fx.FRandRange(0.15f, 0.45f) : Fx.FRandRange(0.4f, 0.95f)) + FVector(Fx.FRandRange(-45.f, 45.f), Fx.FRandRange(-45.f, 45.f), (bMist ? Fx.FRandRange(50.f, 130.f) : Fx.FRandRange(130.f, 330.f)) * (0.45f + 0.55f * S.Power));
+            P.Tint = FMath::Lerp(FLinearColor(0.96f, 0.94f, 0.89f), S.Tint * 5.f, bMist ? 0.22f : 0.38f);
             P.Age = 0.f;
-            P.Life = bMist ? Fx.FRandRange(0.5f, 0.9f) : Fx.FRandRange(0.3f, 0.6f);
-            P.Size = bMist ? Fx.FRandRange(26.f, 48.f) : Fx.FRandRange(7.f, 16.f);
-            P.Alpha = bMist ? 0.45f : 1.f;
-            P.Stretch = bMist ? 1.f : Fx.FRandRange(1.5f, 2.6f);
+            P.Life = bMist ? Fx.FRandRange(1.0f, 1.9f) : Fx.FRandRange(0.45f, 0.8f);
+            P.Size = (bMist ? Fx.FRandRange(26.f, 50.f) : Fx.FRandRange(18.f, 34.f)) * (0.6f + 0.4f * S.Power) * float(1.0 + FVector::Dist(S.Pos, View) / 5000.0); // fewer and larger far away
+            P.Alpha = bMist ? 0.24f : 1.f;
+            P.Stretch = bMist ? 1.f : Fx.FRandRange(1.3f, 1.9f);
             P.Lean = Fx.FRandRange(-0.3f, 0.3f);
             Puffs.Add(P);
             ++Live;
@@ -166,6 +176,7 @@ void ATerraTerrainActor::EmitSpray(float Dt, const FVector& View)
 
 void ATerraTerrainActor::UpdateDust(float Dt, const FVector& View)
 {
+    const FVector Wind(70.0, 35.0, 0.0);
     EmitSpray(Dt, View);
     const terra::ITerrain& T = World->Terrain();
     for (const TWeakObjectPtr<ATerraVehicleActor>& Weak : World->Vehicles())
@@ -195,7 +206,6 @@ void ATerraTerrainActor::UpdateDust(float Dt, const FVector& View)
                 FMath::Clamp(Dry * 0.04f * Drive, 0.03f, 0.45f), static_cast<uint8>(S.soil));
         }
     }
-    const FVector Wind(70.0, 35.0, 0.0);
     for (int32 I = Puffs.Num() - 1; I >= 0; --I)
     {
         FDustPuff& P = Puffs[I];
@@ -203,9 +213,9 @@ void ATerraTerrainActor::UpdateDust(float Dt, const FVector& View)
         if (P.Age >= P.Life) { Puffs.RemoveAtSwap(I); continue; }
         if (P.bWater)
         {
-            P.Vel.Z -= (P.Stretch > 1.f ? 900.f : 420.f) * Dt;
+            if (P.Stretch > 1.f) { P.Vel.Z -= 900.f * Dt; } else { P.Vel = FMath::VInterpTo(P.Vel, Wind * 0.6, Dt, 1.5f); }
             P.Pos += P.Vel * Dt;
-            P.Size += (P.Stretch > 1.f ? 6.f : 30.f) * Dt;
+            P.Size += (P.Stretch > 1.f ? 22.f : 38.f) * Dt;
             continue;
         }
         P.Vel = FMath::VInterpTo(P.Vel, Wind, Dt, 1.6f); // drag towards the wind
@@ -243,7 +253,7 @@ void ATerraTerrainActor::UpdateDust(float Dt, const FVector& View)
             Data.Normal[I] = To;
             Data.UV0[I] = FVector2D(U, V);
             Data.UV1[I] = FVector2D(P.Age / P.Life, P.Life); // Life is a stable random number per puff
-            Data.UV2[I] = FVector2D(P.bWater ? 1.0 : 0.0, 0.0);
+            Data.UV2[I] = FVector2D(P.bWater ? 1.0 : 0.0, P.Stretch > 1.f ? 0.0 : 1.0); // spray; mist or drops
             Data.UV3[I] = FVector2D::ZeroVector;
             Data.Color[I] = Color;
         }

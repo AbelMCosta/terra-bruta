@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Game/TerraGameSubsystem.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformMisc.h"
 #include "Kismet/GameplayStatics.h"
@@ -17,6 +18,7 @@
 #include "TerraWorldSubsystem.h"
 #include "Terrain/TerraTerrainActor.h"
 #include "UnrealClient.h"
+#include "Vehicles/TerraVehicleActor.h"
 
 namespace
 {
@@ -100,6 +102,8 @@ void UTerraBreachScene::Prepare()
     FParse::Value(Line, TEXT("TerraBreach="), Folder);
     FParse::Value(Line, TEXT("TerraBreachUntil="), Until);
     bViews = FParse::Param(Line, TEXT("TerraBreachView"));
+    bBurst = FParse::Param(Line, TEXT("TerraBreachBurst"));
+    bTracks = FParse::Param(Line, TEXT("TerraBreachTracks"));
     int32 Soil = int32(terra::ESoil::Topsoil);
     FParse::Value(Line, TEXT("TerraBreachSoil="), Soil);
     Plan.soil = static_cast<terra::ESoil>(FMath::Clamp(Soil, 0, terra::kSoilCount - 1));
@@ -123,6 +127,13 @@ void UTerraBreachScene::Look(int32 View)
         Eye.z = FMath::Max(Eye.z + 1.8f, Plan.at.z + 1.9f);
         Aim(Eye, Vec3(Gap.x, Gap.y, Plan.at.z - 0.9f));
     }
+    else if (View == 2) // close to the foot of the fall
+    {
+        Vec3 Eye = At(8.f, 4.5f);
+        Eye.z = Plan.at.z - 0.1f; // fixed: the pictures are compared
+        const Vec3 To = At(2.5f, 0.f);
+        Aim(Eye, Vec3(To.x, To.y, Plan.at.z - 1.5f));
+    }
     else // over the crest, down the flood
     {
         Vec3 Eye = At(-6.f, -8.5f);
@@ -130,6 +141,43 @@ void UTerraBreachScene::Look(int32 View)
         const Vec3 To = At(5.f, 1.f);
         Aim(Eye, Vec3(To.x, To.y, Plan.at.z - 1.4f));
     }
+}
+
+// A dozer drives over the yard, turns on the spot and drives on: scuffed and pressed ground with a rim.
+void UTerraBreachScene::Tracks(float Dt)
+{
+    UTerraWorldSubsystem* World = GetWorld()->GetSubsystem<UTerraWorldSubsystem>();
+    if (!Dozer)
+    {
+        for (const terra::MapPoi& P : World->Pois())
+        {
+            if (P.type != terra::MapPoi::Depot) { continue; }
+            const float X = P.pos.x - 0.5f * P.radius, Y = P.pos.y - 0.45f * P.radius;
+            Dozer = World->SpawnVehicle(ETerraVehicle::Dozer, TerraUnits::ToUE(Vec3(X, Y, World->Terrain().HeightAt(X, Y) + 0.1f)), 30.f);
+        }
+        if (!Dozer) { bDone = true; FPlatformMisc::RequestExitWithStatus(false, 1); return; }
+    }
+    const float Old = Driven;
+    Driven += Dt;
+    const auto Past = [Old, this](float T) { return Old < T && Driven >= T; };
+    terra::VehicleInput In;
+    if (Driven > 1.f && Driven < 4.f) { In.throttle = 0.7f; }
+    else if (Driven < 8.f) { In.throttle = 0.5f; In.steer = 1.f; }
+    else if (Driven < 11.f) { In.throttle = 0.7f; }
+    else { In.brake = 1.f; }
+    In.hydraulic[0] = Driven < 1.f ? 1.f : 0.f; // blade off the ground
+    Dozer->Core()->SetInput(In);
+    const terra::Transform M = Dozer->Core()->ModelTransform();
+    const auto Eye = [&](float X, float Y, float Z) { const Vec3 Q = M.ToWorld(Vec3(X, Y, 0.f)); return Vec3(Q.x, Q.y, World->Terrain().HeightAt(Q.x, Q.y) + Z); };
+    if (Driven < 12.f) { Aim(Eye(-9.f, 5.f, 3.2f), Eye(-2.f, 0.f, 0.f)); }
+    if (Past(12.f)) { Shoot(TEXT("tracks_outside")); }
+    if (Past(12.2f)) { Aim(Eye(-6.5f, 1.8f, 1.7f), Eye(-3.f, 0.5f, 0.f)); }
+    if (Past(13.f)) { Shoot(TEXT("tracks_close")); }
+    if (Past(13.2f)) { Aim(Eye(-0.4f, 0.f, 2.4f), Eye(3.f, 3.6f, 0.f)); Dozer->SetActorHiddenInGame(true); }
+    if (Past(14.f)) { Shoot(TEXT("tracks_cab_height")); }
+    if (Past(14.2f)) { Dozer->SetActorHiddenInGame(false); if (APawn* Pawn = Cast<APawn>(Dozer.Get())) { GetWorld()->GetFirstPlayerController()->Possess(Pawn); } GetWorld()->GetFirstPlayerController()->SetViewTarget(Dozer); Dozer->LookInCab(-32.f, 65.f); }
+    if (Past(16.f)) { Shoot(TEXT("tracks_cab")); }
+    if (Past(16.3f)) { bDone = true; UE_LOG(LogTerra, Display, TEXT("TERRA_BREACH done")); FPlatformMisc::RequestExitWithStatus(false, 0); }
 }
 
 void UTerraBreachScene::Tick(float Dt)
@@ -142,6 +190,7 @@ void UTerraBreachScene::Tick(float Dt)
     Settle += Dt;
     if (!Camera) { if (Settle > 5.f) { Prepare(); } return; }
     const auto Measure = [&] { Gpu.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())); Game.Add(FPlatformTime::ToMilliseconds(GGameThreadTime)); };
+    if (bTracks) { Tracks(Dt); return; }
     if (Frame < 0)
     {
         if (bViews && Before < 2.f * kView)
@@ -196,7 +245,13 @@ void UTerraBreachScene::Tick(float Dt)
         Gpu.Reset(); Game.Reset();
     }
     if (Frame < Second + 5) { return; }
-    if (++Next < UE_ARRAY_COUNT(kShots) && kShots[Next] <= Until) { return; }
+    if (Next + 1 < UE_ARRAY_COUNT(kShots) && kShots[Next + 1] <= Until) { ++Next; return; }
+    if (bBurst && Frame < Second + 5 + 45 + 8 * 9)
+    {
+        Look(2);
+        if (const int32 Since = Frame - Second - 50; Since >= 0 && Since % 9 == 0) { Shoot(FString::Printf(TEXT("burst_%d"), Since / 9)); }
+        return;
+    }
     bDone = true;
     UE_LOG(LogTerra, Display, TEXT("TERRA_BREACH done"));
     FPlatformMisc::RequestExitWithStatus(false, 0);

@@ -320,6 +320,11 @@ float4 nB = S.Noise(TNoise, pr / 9.0 + 0.21, grx / 9.0, gry / 9.0);   // metres
 float4 nC = S.Noise(TNoise, pf / 2.3 + 0.71, fx / 2.3, fy / 2.3);                               // decimetres
 float4 nD = top > 0.5 ? NZ(1.0 / 0.47, 0.43) : NW(1.0 / 0.47, 0.43);    // centimetres
 float ds = DetailScale;
+// The rim of a thin layer of loose soil (a track that has scuffed the yard) and of a damp patch is torn, not a line of cells.
+float torn = (nC.r - 0.5) * 1.2 + (nD.g - 0.5) * 0.8;
+loose *= saturate(1 + torn * 2.4 * (1 - smoothstep(0.02, 0.12, loose)));
+float damp_ = (abs(ddx(VCol.r)) + abs(ddy(VCol.r))) / max(length(dpx) + length(dpy), 0.00001);   // change per metre
+moisture = saturate(moisture * (1 + 0.35 * torn * smoothstep(0.02, 0.2, damp_)));
 float mixV = smoothstep(0.47, 0.53, NZ(1.0 / 16.0, 0.83).g);
 
 // ---- soil weights, borders broken up at decimetre and centimetre scale
@@ -352,9 +357,9 @@ float iws = max(iw[0] + iw[1], 0.001);
 
 // weathered crust against freshly moved ground
 float ramp = (abs(ddx(compaction)) + abs(ddy(compaction))) / max(length(dpx) + length(dpy), 0.00001);   // per metre
-float cut = smoothstep(0.462, 0.494, compaction) * (1 - smoothstep(0.56, 0.68, compaction)) * (1 - smoothstep(0.35, 0.7, ramp));
+float cut = smoothstep(0.462, 0.494, compaction) * (1 - smoothstep(0.56, 0.68, compaction)) * (1 - smoothstep(0.2, 0.42, ramp));
 float fresh = saturate(max(cut, loose * 6.0));
-float aged = smoothstep(0.34, 0.42, compaction) * (1 - smoothstep(0.15, 0.4, ramp));   // not the blend across the edge of a cut
+float aged = smoothstep(0.34, 0.42, compaction) * (1 - smoothstep(0.1, 0.25, ramp));   // not the blend across the edge of a cut
 //              // naturally bare, loose ground (dunes, gravel pit) keeps its own colour
 float looseW = saturate(loose * 3.0);
 float packed = smoothstep(0.58, 0.82, compaction + (nC.r - 0.5) * 0.3 + (nD.g - 0.5) * 0.2);   // roads and yards
@@ -917,6 +922,12 @@ rough = lerp(rough, lerp(0.24, 0.5, drains), sheen * 0.9);
 rough = lerp(rough, 0.05, pool);
 slope *= (1 - 0.35 * sheen) * (1 - 0.92 * pool);
 
+// Wet or shaded earth is dark, never a black hole: the walls of a breach keep their relief.
+float lumE = S.Luma(albedo);
+float deepK = max(1 - top, wetS * 0.7) * (id[0] == 6 ? 0.0 : 1.0);
+albedo *= lerp(1.0, max(1.0, pow(lerp(0.055, 0.12, (1 - top) * wetS) / max(lumE, 0.003), 0.75)), deepK);
+ao = lerp(ao, max(ao, 0.8), deepK);
+
 ONrm = normalize(N0 + (slope - N0 * dot(slope, N0)));
 ORough = clamp(rough, 0.03, 1);
 OAO = clamp(ao, 0.45, 1);
@@ -1153,7 +1164,31 @@ def clod_material(arrays, noise):
 
 
 # ------------------------------------------------------------------ M_Water
-WATER = "#define PAL_MUD float3(%f, %f, %f)\n" % runpy.run_path(os.path.join(HERE, "palette.py"))["BOG"] + lib["LIB"] + r"""
+WAVE = r"""
+struct FWaves
+{
+    float2 Turn(float2 q, float c, float s) { return float2(q.x * c - q.y * s, q.x * s + q.y * c); }
+    float Amp(float speed, float depth) { return 11.0 * smoothstep(0.45, 2.6, speed) * saturate(depth / 0.22); }   // cm
+    // Noise smeared across the stream, -1..1: the crests lie across it. Fixed to the place; it only breathes.
+    float H(Texture2D T, float2 q, float2 way, float t)
+    {
+        float2 across = float2(-way.y, way.x);
+        q += way * 7.0 * sin(t * 2.3 + dot(q, float2(0.013, 0.017)));
+        float s = 0;
+        [loop] for (int j = -2; j <= 2; ++j) s += T.SampleLevel(Material.Wrap_WorldGroupSettings, (q + across * j * 34.0) / 510.0, 2).r;
+        return clamp((s / 5 - 0.5) * 4.5, -1, 1);
+    }
+};
+FWaves W;
+"""
+WATER_WPO = WAVE + r"""
+float2 vel = UV0;
+float speed = length(vel);
+float3 up = 0;
+[branch] if (speed > 0.45) up.z = W.Amp(speed, UV1.x) * VAlpha * W.H(TNoise, WP.xy, vel / speed, Time);
+return up;
+"""
+WATER = "#define PAL_MUD float3(%f, %f, %f)\n" % runpy.run_path(os.path.join(HERE, "palette.py"))["BOG"] + lib["LIB"] + WAVE + r"""
 float2 vel = UV0;                                   // m/s
 float depth = UV1.x, speed = UV1.y;
 float silt = VCol.r, white = VCol.g, turb = VCol.b;  // soil in the water, white water, bog
@@ -1166,7 +1201,7 @@ float under = path * abs(CamV.z);
 // Two copies of the pattern drift with the flow and take turns, each place at its own time: nothing pulses, and where
 // the water stands the pattern stands.
 float4 m0 = L.S(TNoise, float2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 1130.0);
-float T = 0.75, turn = Time / T + m0.g * 2.3;
+float T = 1.05, turn = Time / T + m0.g * 2.3;
 float2 way = vel / max(speed, 0.05);
 float run = saturate(speed * 0.5), rapid = smoothstep(0.5, 3.0, speed);
 float2 slope = 0;
@@ -1175,17 +1210,33 @@ for (int k = 0; k < 2; ++k)
 {
     float c = turn + 0.5 * k, ph = frac(c), bk = 1 - abs(ph * 2 - 1);
     float2 q = p - vel * 100.0 * (ph - 0.5) * T + k * 377.0, fresh = floor(c) * float2(173.0, 91.0);
-    slope += (L.S(TNoise, q / (RippleScale * 5.0)).rg - 0.5) * bk + (L.S(TNoise, q.yx / (RippleScale * 1.7)).gr - 0.5) * 0.7 * bk;
+    slope += (L.S(TNoise, W.Turn(q, 0.93, 0.37) / (RippleScale * 4.3)).rg - 0.5) * bk + (L.S(TNoise, W.Turn(q, -0.42, 0.91) / (RippleScale * 1.7)).gr - 0.5) * 0.8 * bk
+        + (L.S(TNoise, W.Turn(q, 0.11, 0.99) / (RippleScale * 0.7)).rg - 0.5) * 0.7 * bk * run;
     [branch] if (speed > 0.12)
-        for (int j = -1; j <= 1; ++j)                // drawn out along the flow
+        for (int j = -2; j <= 2; ++j)                // drawn out along the flow
         {
-            float2 s = q + way * j * 13.0 * run;
-            streak += L.S(TNoise, (s + fresh) / 163.0).r * bk / 3;
-            lace += L.S(TNoise, (s + fresh) / 197.0 + 0.31).b * bk / 3;
+            float2 s = q + way * j * 17.0 * run;
+            streak += L.S(TNoise, (s + fresh) / 163.0).r * bk / 5;
+            lace += L.S(TNoise, (s * 1.0 + way * j * 3.0 + fresh) / 71.0 + 0.31).g * bk / 5;
         }
 }
-slope += (L.S(TNoise, p / 310.0 + Time * float2(0.011, 0.007)).rg - L.S(TNoise, p / 310.0 - Time * float2(0.011, 0.007) + 0.5).rg) * 0.12; // a breath of wind
-slope *= RippleStrength * (0.25 + 4.5 * saturate(speed) + 4.5 * rapid) * lerp(1.0, 0.38, saturate(silt * 2.0));   // opaque water shades like clay: gentler waves
+slope *= 0.25 + 4.5 * saturate(speed) + 4.5 * rapid;
+// A breath of wind on open water: three wave lengths, each turned its own way, in gusts. No two of them ever line up.
+float4 gust = L.S(TNoise, W.Turn(p, 0.77, 0.64) / 4700.0 + Time * 0.0017);
+[branch] if (rapid < 0.99)
+{
+    float2 a = W.Turn(p, 0.92, 0.39) / 770.0, b = W.Turn(p, 0.31, -0.95) / 293.0, d = W.Turn(p, -0.68, 0.73) / 113.0;
+    float2 w = L.S(TNoise, a + Time * float2(0.010, 0.006)).rg + L.S(TNoise, a * 1.07 - Time * float2(0.007, 0.011) + 0.5).gr - 1.0;
+    w += (L.S(TNoise, b + Time * float2(0.021, -0.013) + m0.rg * 0.6).rg - 0.5) * 1.1 + (L.S(TNoise, d - Time * float2(0.03, 0.021) + gust.rg).gr - 0.5) * 0.8;
+    slope += w * lerp(0.15, 1.0, smoothstep(0.35, 0.65, gust.r * 0.7 + m0.b * 0.3)) * 0.55 * (1 - rapid);
+}
+slope *= RippleStrength * lerp(1.0, 0.85, saturate(silt * 2.0));   // opaque water shades like clay: gentler waves
+// Standing waves: crests across the stream that stay where they are. The mesh is moved by the same waves.
+[branch] if (speed > 0.45)
+{
+    float amp = W.Amp(speed, depth), h0 = W.H(TNoise, p, way, Time);
+    slope += way * clamp((W.H(TNoise, p + way * 14.0, way, Time) - h0) * amp / 14.0, -0.6, 0.6);
+}
 // rain rings
 [branch] if (Rain > 0.001)
 {
@@ -1196,27 +1247,42 @@ slope *= RippleStrength * (0.25 + 4.5 * saturate(speed) + 4.5 * rapid) * lerp(1.
     float ring = sin((r - t * 0.5) * 60) * saturate(1 - abs(r - t * 0.5) * 14) * (1 - t) * step(h.w, Rain);
     slope += normalize(f + 0.001) * ring * 0.6;
 }
-// White water: torn sheets and a lace of bubbles, more of it at the edges of the stream.
+// White water: the flow draws it out into streaks, a web of bubbles hangs between the lumps, brown water shows through.
 float fringe = (1 - smoothstep(0.02, 0.14, under)) * saturate(speed * 0.8);
 float amount = saturate(white * 0.95 + fringe * 0.35 * saturate(white * 6));
-float body_ = saturate((streak - 0.5) * 2.6 + 0.5), net = smoothstep(0.38, 0.72, lace);
-float level_ = body_ * 0.6 + net * 0.4 + (m0.r - 0.5) * 0.35;
-float foam = amount * smoothstep(1.02 - amount * 0.72, 1.28 - amount * 0.72, level_ + 0.12);
-float churn = smoothstep(0.35, 1.0, amount) * body_;                        // air under the surface: pale water between the white
+float body_ = saturate((streak - 0.5) * 3.2 + 0.5), fine = saturate((lace - 0.5) * 3.0 + 0.5);
+float web = saturate(1 - abs(fine - 0.5) * 4.0);
+float level_ = body_ * 0.46 + fine * 0.34 + web * 0.20 + (m0.r - 0.5) * 0.2;
+float edge_ = lerp(0.80, 0.42, amount);
+float foam = saturate(amount * 5) * smoothstep(edge_, edge_ + 0.30, level_);
+float churn = smoothstep(0.3, 1.0, amount) * smoothstep(edge_ - 0.35, edge_ + 0.1, level_);          // air under the surface: pale water around the white
+// Lumps of foam stand up from the water and shade each other.
+float2 ddx_ = ddx(p), ddy_ = ddy(p);
+float det = ddx_.x * ddy_.y - ddx_.y * ddy_.x, lump = foam * level_ * 6.0, hx = ddx(lump), hy = ddy(lump);
+float2 rise = float2(hx * ddy_.y - hy * ddx_.y, hy * ddx_.x - hx * ddy_.x) / (abs(det) > 0.0001 ? det : 0.0001);
+slope += clamp(rise, -0.9, 0.9) * (1 - smoothstep(2.0, 7.0, max(length(ddx_), length(ddy_))));
 
 float shore = smoothstep(0.0, 1.0, saturate((under + (m0.b - 0.5) * 0.012) / 0.045)) * smoothstep(0.0, 0.3, VAlpha);
-float muddy = saturate(silt * 1.7 + turb * 0.25);
+float muddy = saturate(silt * 1.7 * lerp(0.7, 1.3, m0.r) + turb * 0.25);
 float opacity = 1 - exp(-path * (1.0 / max(Clarity, 0.01) + 60.0 * silt * silt + 6.0 * turb));
-opacity = max(max(opacity, 0.12), max(foam * 0.92, churn * 0.45)) * shore;
-ORough = lerp(lerp(0.05, 0.20, saturate(rapid * 0.6 + silt * 0.2)), 0.65, foam);
-ONrm = normalize(float3(-slope, 1));
+opacity = max(max(opacity, 0.12), max(foam * 0.94, churn * 0.45)) * shore;
+ORough = lerp(lerp(0.12, 0.32, saturate(rapid * 0.4 + muddy)), 0.7, foam);
+// A wave turned away from the eye mirrors the sky low down, not the inside of the ground: that gave flat dark patches.
+float3 nrm = normalize(float3(-slope, 1)), mir = 2 * dot(nrm, CamV) * nrm - CamV;
+// Turbid water shows no picture of the bank either, only the light of the sky.
+float low_ = lerp(0.10, 0.42, muddy);
+mir.z = mir.z > low_ + 0.2 ? mir.z : low_ + 0.2 * exp(min((mir.z - low_ - 0.2) / 0.2, 0.0));
+ONrm = normalize(normalize(mir) + CamV);
 OOpac = saturate(opacity);
-float3 col = lerp(ClearCol, tint * lerp(0.86, 1.14, m0.r), muddy);
-col *= lerp(1.0, lerp(0.84, 1.20, body_), saturate(speed * 1.2) * saturate(silt * 3));   // threads of more and less soil show the way of the water
-col = lerp(col, col * 1.5 + 0.02, churn);
-float3 cream = lerp(float3(0.62, 0.62, 0.60), tint * 6.0, 0.45 * muddy);
-col = lerp(col, cream * lerp(0.55, 1.05, saturate(body_ * 0.5 + net * 0.6)), foam);float bog = smoothstep(0.45, 0.8, turb) * (1 - smoothstep(0.5, 1.2, depth)) * (1 - smoothstep(0.08, 0.35, speed)) * (1 - smoothstep(0.15, 0.4, silt));
-OSpec = lerp(0.5, 0.25, foam);
+// Still water: the colour of the bed in the shallows, green-brown and darker with depth, in broad uneven fields.
+float3 lake = lerp(tint * 0.8, ClearCol, saturate(1 - exp(-depth * 1.3))) * lerp(0.75, 1.25, gust.g * 0.6 + m0.r * 0.4);
+float3 col = lerp(lake, tint * lerp(0.92, 1.10, m0.r), muddy);
+col *= lerp(1.0, lerp(0.90, 1.13, body_), saturate(speed * 1.2) * saturate(silt * 3));   // threads of more and less soil show the way of the water
+col = lerp(col, col * 1.7 + 0.02, churn);
+float3 cream = lerp(float3(0.66, 0.66, 0.63), tint * 6.5, 0.45 * muddy);
+col = lerp(col, cream * lerp(0.42, 1.10, saturate((level_ - edge_) * 2.4)), foam);
+OSpec = lerp(lerp(0.26, 0.16, muddy), 0.2, foam);
+float bog = smoothstep(0.45, 0.8, turb) * (1 - smoothstep(0.5, 1.2, depth)) * (1 - smoothstep(0.08, 0.35, speed)) * (1 - smoothstep(0.15, 0.4, silt));
 [branch] if (bog > 0.01)
 {
     float4 m1 = L.S(TNoise, p / 700.0), m2 = L.S(TNoise, p / 170.0 + 0.37), m3 = L.S(TNoise, p / 60.0 + 0.11);
@@ -1250,7 +1316,7 @@ def water_material(noise):
         ("SceneZ", g.node("SceneDepth")), ("PixelZ", g.simple("PixelDepth")), ("Cam", g.simple("CameraPositionWS")), ("CamV", g.simple("CameraVectorWS")),
         ("WP", g.node("WorldPosition")), ("Time", g.simple("Time")), ("VCol", (g.vc("R")[0], "")), ("VAlpha", g.vc("A")),
         ("TNoise", g.node("TextureObject", texture=noise, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)),
-        ("ClearCol", g.vector("ClearColor", (0.03, 0.06, 0.05))), 
+        ("ClearCol", g.vector("ClearColor", (0.030, 0.042, 0.018))), 
         ("Clarity", g.scalar("Clarity", 1.2, 0.2, 5.0)), ("RippleScale", g.scalar("RippleScale", 60.0, 10.0, 300.0)),
         ("RippleStrength", g.scalar("RippleStrength", 0.25)),
         ("Rain", g.scalar("RainAmount", 0.0))], 3, [("ONrm", 3), ("ORough", 1), ("OOpac", 1), ("OSpec", 1)])
@@ -1259,6 +1325,10 @@ def water_material(noise):
     out(n, "ORough", MP.MP_ROUGHNESS)
     out(n, "OOpac", MP.MP_OPACITY)
     out(n, "OSpec", MP.MP_SPECULAR)
+    out(g.custom("water_waves", WATER_WPO, [
+        ("UV0", g.node("TextureCoordinate", coordinate_index=0)), ("UV1", g.node("TextureCoordinate", coordinate_index=1)),
+        ("WP", g.node("WorldPosition")), ("Time", g.simple("Time")), ("VAlpha", g.vc("A")),
+        ("TNoise", g.node("TextureObject", texture=noise, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS))]), "", MP.MP_WORLD_POSITION_OFFSET)
     finish(mat)
 
 
@@ -1339,6 +1409,13 @@ float billow = saturate((big * 0.7 + small_ * 0.45 - 0.35) * 2.2);
 float r = length(c + warp * 0.18) * 2.0;
 float fall = saturate(1 - r) * saturate((0.5 - max(abs(c.x), abs(c.y))) * 8);
 fall = fall * fall * (3 - 2 * fall);
+[branch] if (UV2.x > 0.5)                                       // water: UV2.y 1 = mist, 0 = a burst of drops that flies apart
+{
+    float n = L.S(TNoise, UVs * 1.3 + o * 3.1).r * 0.4 + L.S(TNoise, UVs * 5.1 + o * 1.3).g * 0.6, gate = 0.52 + 0.12 * age;
+    float drops = smoothstep(gate, gate + 0.09, n) * smoothstep(0.0, 0.5, fall);
+    OOpac = saturate(VAlpha * Density * lerp(drops, fall * lerp(0.35, 1.25, billow), UV2.y));
+    return VCol * lerp(1.0, lerp(0.88, 1.1, billow), UV2.y);
+}
 OOpac = saturate(VAlpha * Density * fall * lerp(0.25, 1.5, billow));
 return VCol * lerp(0.8, 1.2, billow) * lerp(0.9, 1.08, 1 - UVs.y);
 """
@@ -1352,7 +1429,7 @@ def dust_material(noise):
     mat.set_editor_property("two_sided", True)
     g = Graph(mat)
     n = g.custom("M_Dust", DUST, [
-        ("UVs", g.uv()), ("UV1", g.node("TextureCoordinate", coordinate_index=1)),
+        ("UVs", g.uv()), ("UV1", g.node("TextureCoordinate", coordinate_index=1)), ("UV2", g.node("TextureCoordinate", coordinate_index=2)),
         ("VCol", (g.vc("R")[0], "")), ("VAlpha", g.vc("A")),
         ("TNoise", g.node("TextureObject", texture=noise, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)),
         ("Density", g.scalar("Density", 1.0, 0.0, 2.0))], 3, [("OOpac", 1)])
@@ -1361,7 +1438,7 @@ def dust_material(noise):
     # spray is small and starts at the water: UV2.x = 1 takes the short distance
     near = g.node("LinearInterpolate")
     g.link(g.scalar("SoftDistance", 80.0, 10.0, 300.0), near, "A")
-    g.link(g.scalar("SprayDistance", 6.0, 1.0, 50.0), near, "B")
+    g.link(g.scalar("SprayDistance", 14.0, 1.0, 50.0), near, "B")
     mask = g.node("ComponentMask", r=True, g=False, b=False, a=False)
     g.link(g.node("TextureCoordinate", coordinate_index=2), mask, "")
     g.link(mask, near, "Alpha")

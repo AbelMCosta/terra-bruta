@@ -66,3 +66,4 @@ Ferramentas (scratchpad da sessao): charshots\chara.ps1 (-Build -Mats -Shots -Ta
 - A porta das cabines (dozer, carregadora, cilindro, camiao) agora corre para tras 75 cm e nao atravessa os corrimaos (TerraPartsWide.cpp).
 - Os Worker*, materiais e o resto de Content\Terra\Character\Human tem de ser copiados para a copia de jogo (227 ficheiros).
 - Fraco: cinto/prega nos homens pesados ainda se nota; visto de cima em 1a pessoa ve-se o buraco da gola; porta nao fotografada no cilindro nem no camiao.
+- Gola fechada com uma tampa de pano (close_neck em cloth.py): deixa de se ver o interior do tronco ao olhar para baixo.

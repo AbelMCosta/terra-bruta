@@ -179,3 +179,5 @@ Opacity mask = Color.A * pattern (soft edges at x < 0.05 and x > 0.95) through `
 - Water mesh: `UV0` flow m/s, `UV1` depth and speed, `UV2.xy` + `UV3.x` colour of the soil in the water, vertex colour R silt, G white water, B bog, A wet cell.
 - Dust mesh: `UV2.x` = 1 for spray (short soft distance).
 - Code and materials belong together: with the old M_Terrain wet ground is drawn as coal.
+
+Vertex colour R, G, B of the soil mesh (moisture, compaction, loose) are spread over 3x3 cells, like UV2.y. M_Water moves its own mesh (world position offset) by the standing waves of `FWaves`; the pixel normal uses the same function. Dust mesh UV2.y: 1 mist, 0 a burst of drops (only with UV2.x = 1). A change of a line of M_Terrain that `build_volume.py` patches must be made there too.

@@ -84,7 +84,7 @@ CHANGES = [
     ("* step(0.02, grass) *", 1, "* smoothstep(0.02, 0.25, grass) *"),
     # weathered is what still carries its grass; the soils in the depth differ in density, which M_Terrain takes for that
     ("float fresh = saturate(max(cut, loose * 6.0));", 1, "float weathered = smoothstep(0.02, 0.5, grass); cut = (1 - weathered) * (1 - saturate(loose * 3.0)); float fresh = 1 - weathered;"),
-    ("float aged = smoothstep(0.34, 0.42, compaction) * (1 - smoothstep(0.15, 0.4, ramp));", 1, "float aged = weathered;"),
+    ("float aged = smoothstep(0.34, 0.42, compaction) * (1 - smoothstep(0.1, 0.25, ramp));", 1, "float aged = weathered;"),
     ("float paleW = PARCHED(moisture)", 1, "float jitM = moisture + (nC.r - 0.5) * 0.10 + (nD.g - 0.5) * 0.05;\nfloat paleW = PARCHED(jitM)"),
     ("float dug = DUG_TONE(moisture);", 1, "float dug = DUG_TONE(jitM);"),
     # two soils in equal parts must not both lose to the noise: what was left was topsoil deep in the ground

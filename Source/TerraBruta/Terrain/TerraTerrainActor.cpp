@@ -311,7 +311,7 @@ void ATerraTerrainActor::EncodeSoil(const terra::TerrainVertex& V, const float* 
     Data.UV2[I] = FVector2D(At(ESoil::Bedrock) + 0.45 * At(ESoil::Rubble), V.wet / 255.0);
     // y / x tells the ore kind: 0 iron, 0.5 copper, 1 gold, 1.5 coal.
     Data.UV3[I] = FVector2D(At(ESoil::IronOre) + At(ESoil::CopperOre) + At(ESoil::GoldOre) + At(ESoil::CoalOre), 0.5 * At(ESoil::CopperOre) + At(ESoil::GoldOre) + 1.5 * At(ESoil::CoalOre));
-    Data.Color[I] = FColor(V.moisture, V.compaction, V.loose, V.grass);
+    Data.Color[I].A = V.grass; // the rest is spread over the neighbours in BuildSoil
 }
 
 // One soil per cell would draw every border along the triangles, as teeth. Spread each cell over its neighbours
@@ -390,9 +390,12 @@ void ATerraTerrainActor::BuildSoil(int32 C, int32 Stride)
             if (Stride == 1) { Data.Position[I] += BrokenRim(V, P, X0 + X, Y0 + Y); }
             Data.Normal[I] = FVector((V[-1].height - V[1].height) * 100.f, (V[-P].height - V[P].height) * 100.f, 2.f * Step).GetSafeNormal();
             EncodeSoil(*V, &SoilShare[From * terra::kSoilCount], I);
-            // The edge of what was under water is a line of cells: spread it, so that the material can fray it.
-            const auto Wet = [V](int32 Off) { return double(V[Off].wet); };
-            Data.UV2[I].Y = (4.0 * Wet(0) + 2.0 * (Wet(-1) + Wet(1) + Wet(-P) + Wet(P)) + Wet(-P - 1) + Wet(-P + 1) + Wet(P - 1) + Wet(P + 1)) / (16.0 * 255.0);
+            // The edge of what was under water, of a track or of a damp patch is a line of cells: spread it, so that the material can fray it.
+            const auto Spread = [V, P](uint8 terra::TerrainVertex::* M) { return 4 * V->*M + 2 * (V[-1].*M + V[1].*M + V[-P].*M + V[P].*M) + V[-P - 1].*M + V[-P + 1].*M + V[P - 1].*M + V[P + 1].*M; };
+            Data.UV2[I].Y = Spread(&terra::TerrainVertex::wet) / (16.0 * 255.0);
+            Data.Color[I].R = uint8((Spread(&terra::TerrainVertex::moisture) + 8) / 16);
+            Data.Color[I].G = uint8((Spread(&terra::TerrainVertex::compaction) + 8) / 16);
+            Data.Color[I].B = uint8((Spread(&terra::TerrainVertex::loose) + 8) / 16);
             if (V->dir == 0 && Data.UV3[I].Y == 0.0) { Data.UV3[I].Y = -0.01; } // no tool has passed: the material draws no marks
             const float Angle = V->dir > 0 ? (V->dir - 1) / 254.f * UE_PI : 0.f;
             Data.Along[I] = FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
@@ -506,15 +509,41 @@ void ATerraTerrainActor::BuildWater(int32 C)
             }
             if (All > 0.0) { AlongX /= All; AlongY /= All; Foam /= All; Silt /= All; Depth /= All; Tint /= Tinted; }
             const double Speed = FMath::Sqrt(AlongX * AlongX + AlongY * AlongY);
+            if (Speed > 0.25 && Foam < 120.0 && Stride <= 2)
+            {
+                // Foam drifts on below the fast water that made it.
+                for (const float Away : {1.f, 2.2f, 3.6f, 5.2f})
+                {
+                    terra::TerrainVertex Q;
+                    const double Cells_ = Away / (Cell * Speed);
+                    terra::ReadTerrainPatch(World->Terrain(), X0 + X * Stride - FMath::RoundToInt32(AlongX * Cells_), Y0 + Y * Stride - FMath::RoundToInt32(AlongY * Cells_), 1, 1, 1, &Q);
+                    if (Q.water > kWetDepth) { Foam = FMath::Max(Foam, 0.75 * Q.foam * (1.0 - Away / 7.0)); }
+                }
+            }
+            if (Speed > 0.06 && Silt < 90.0 && Stride <= 4)
+            {
+                // Eddies carry soil back into the clear water that runs towards a breach.
+                for (const float Away : {1.2f, 2.6f, 4.2f, 6.f})
+                {
+                    terra::TerrainVertex Q;
+                    const double Cells_ = Away / (Cell * FMath::Max(Speed, 0.01));
+                    terra::ReadTerrainPatch(World->Terrain(), X0 + X * Stride + FMath::RoundToInt32(AlongX * Cells_), Y0 + Y * Stride + FMath::RoundToInt32(AlongY * Cells_), 1, 1, 1, &Q);
+                    if (Q.water <= kWetDepth || Q.silt < 20) { continue; }
+                    const double Back = 0.85 * Q.silt * (1.0 - Away / 7.5);
+                    if (Back > Silt) { Tint = FMath::Lerp(Tint, SiltTint(Q.siltSoil), 0.7); Silt = Back; }
+                }
+            }
             if (Speed > 0.4)
             {
                 // Water that drops to the next cell breaks up.
                 const int32 Ahead = FMath::Abs(AlongX) > FMath::Abs(AlongY) ? (AlongX > 0.0 ? 1 : -1) : (AlongY > 0.0 ? P : -P);
                 const double Fall = V->water > kWetDepth && V[Ahead].water > kWetDepth ? (Level(*V) - Level(V[Ahead])) / (Stride * Cell) : 0.0;
                 Foam = FMath::Max(Foam, 255.0 * FMath::SmoothStep(0.12, 0.6, Fall) * FMath::Min(Speed / 1.5, 1.0));
-                if (Stride <= 2 && Fall > 0.10 && Foam > 70.0 && Speed > 1.0)
+                // It is thrown up where it falls, and where fast water runs into slower water.
+                const double Hit = V[Ahead].water > kWetDepth ? Speed - FMath::Sqrt(double(FMath::Square(V[Ahead].flowX) + FMath::Square(V[Ahead].flowY))) : 0.0;
+                if (Stride <= 2 && Speed > 1.0 && ((Fall > 0.10 && Foam > 70.0) || (Foam > 40.0 && Hit > 0.45)))
                 {
-                    const FSpray Spray{WaterMeshes[C]->GetComponentLocation() + FVector(X * Step, Y * Step, Z * 100.f), FVector(AlongX, AlongY, 0.0) * 100.0, FLinearColor(float(Tint.X), float(Tint.Y), float(Tint.Z)), float(FMath::Min(2.0 * Fall, 1.0) * Foam / 255.0)};
+                    const FSpray Spray{WaterMeshes[C]->GetComponentLocation() + FVector(X * Step, Y * Step, Z * 100.f), FVector(AlongX, AlongY, 0.0) * 100.0, FLinearColor(float(Tint.X), float(Tint.Y), float(Tint.Z)), float(FMath::Clamp(FMath::Max(2.0 * Fall, 1.2 * Hit) * Speed / 3.0, 0.15, 1.0))};
                     ++Falling;
                     if (K.Spray.Num() < 32) { K.Spray.Add(Spray); } else if (const int32 At = Fx.RandHelper(Falling); At < 32) { K.Spray[At] = Spray; }
                 }

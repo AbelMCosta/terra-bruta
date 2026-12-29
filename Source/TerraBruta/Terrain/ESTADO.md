@@ -114,3 +114,10 @@ Falta: subida por passo com a maquina presa, terra em bancada nao solta no test_
 5. [ ] A seguir: rastos em chao humido aparecem aos quadrados (char_shots\i5\seated.jpg, atras do buldozer). `wet` ja e suavizado (3x3) em BuildSoil; falta fazer o mesmo a moisture/compaction em `EncodeSoil` e desfiar o bordo no material.
 6. [ ] A seguir: salpicos quase nao se veem; espuma na brecha demasiado lisa; interior da brecha muito escuro; mais argila e areia por ver; cena: arvores caidas no lago e montes castanhos a volta.
 7. [ ] Thread do jogo na cheia 12-15 ms (4,5 ms parado), ja era assim antes: malhas 4,1 ms, o resto por medir.
+
+## Agua, segunda volta (29/12, 11:35)
+
+Feito: salpicos e nevoa onde a agua cai (os mais proximos recebem a maior parte), ondas paradas que movem mesmo a malha (WPO em M_Water, so com mais de 0,45 m/s), espuma em riscos que continua abaixo da queda, lago verde-castanho conforme a profundidade, sem padrao repetido. Humidade, compactacao e terra solta sao espalhadas pelas 9 celulas (BuildSoil) e a borda e rasgada no material: os rastos ja nao tem degraus.
+Interruptores novos: `-TerraBreachBurst` (8 imagens a cada 0,15 s) e `-TerraBreachTracks` (rastos do bulldozer no patio).
+Thread do jogo numa inundacao: simulacao 4,2 a 5,6 ms por imagem (piores 9 a 15), malhas e efeitos 4,2 a 4,6 ms, resto cerca de 3 a 5 ms (nao separado).
+A seguir: a nevoa ainda e grande e lisa ao longe; aneis finos escuros e manchas de cascalho de borda lisa nos rastos do patio; do lado de baixo o lago reflete muito ceu azul-cinza; areia, barro, chuva e noite por ver; bog por melhorar (reflexos com faixas).
