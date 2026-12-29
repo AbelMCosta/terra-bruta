@@ -40,7 +40,7 @@ struct Push
     int active = 0, most = 0, cap = 0, full = 0;
     double lost = 0.0;
     double soil0[kSoilCount] = {}, soil1[kSoilCount] = {};
-    float way = 0.f, repose = 0.f;
+    float way = 0.f, repose = 0.f, upright = 1.f;
 };
 
 void Masses(Terrain& t, double* out)
@@ -153,6 +153,7 @@ void Run(Push& r, float seconds, int threads, float frame)
         const Vec3 at = v->ModelTransform().pos;
         const VehicleTelemetry tel = v->Telemetry();
         const float blade = std::fabs(tel.speed);
+        r.upright = std::min(r.upright, v->ModelTransform().rot.Rotate({0.f, 0.f, 1.f}).z);
         // The blade itself, which swings when the machine rocks. What it has given a grain is worn off by the soil that
         // the grain lies on, and friction does that no faster than tan(repose) times gravity.
         {
@@ -358,6 +359,9 @@ int main(int argc, char** argv)
         Check(r.excess < kSpeedSlack, "no grain is faster than blade and fall explain");
         Check(r.high < kHighSlack, "no grain is thrown above the heap");
         Check(r.rise < kRiseSlack, "the surface never jumps up");
+        // Not where the driver himself holds the lever down: that digs a pit.
+        std::printf("    leant by up to %.0f deg\n", std::acos(Clamp(r.upright, -1.f, 1.f)) * 57.3f);
+        if (!r.drop) Check(r.upright > 0.7f, "auto-grade does not climb the heap and tip the machine over");
         Check(r.steep < 1.15f * r.repose, "no slope steeper than the soil can lie");
         double turned = 0.0;
         for (int s = 0; s < kSoilCount; ++s) turned = std::max(turned, std::fabs(r.soil1[s] - r.soil0[s]));

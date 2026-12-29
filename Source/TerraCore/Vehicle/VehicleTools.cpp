@@ -361,7 +361,12 @@ void Machine::Dozer(float dt)
         // Auto-carry: give way before digging in, and when the load has brought the machine to a stand. In a high gear the
         // converter stalls before the tracks can slip.
         const bool held = std::fabs(Speed) < 0.3f && In.throttle > 0.3f && Blade.draft > 0.3f * B[0].mass * kGravity;
-        if ((MaxSlip > 0.5f || held) && lift < 0.12f && error < 0.05f) lift = 0.12f;
+        if ((MaxSlip > 0.5f || held) && lift < 0.12f && error < 0.05f)
+        {
+            // At most half a metre above the ground it stands on: higher, it leaves a ramp behind the blade, climbs it and tips over.
+            const Vec3 back = m.ToWorld({-1.f, 0.f, 0.f});
+            lift = mid.z < T.HeightAt(back.x, back.y) + 0.5f ? 0.12f : 0.f;
+        }
         tilt = Clamp(4.f * Dot(Normalize(b - a), n), -1.f, 1.f) * 1.5f * t.rate[1];
     }
     lift *= lift > 0.f ? std::max(0.15f, Clamp(1.f - 0.35f * Blade.draft / t.torque[0], 0.f, 1.f)) : Stall(Blade.up, t.downForce);

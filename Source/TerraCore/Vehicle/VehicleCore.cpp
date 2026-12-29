@@ -298,7 +298,8 @@ void Machine::ApplyHull(float dt)
             const float pen = T.HeightAt(p.x, p.y) - p.z;
             if (pen <= 0.f) continue;
             const Vec3 v = VelAt(b, p);
-            const float N = Clamp(k * 0.5f * pen - c * 0.5f * v.z, 0.f, 8.f * m * kGravity);
+            // Deep in the ground it is lifted out at 1 m/s at most, not shot out like a spring.
+            const float N = Clamp(k * 0.5f * pen - c * 0.5f * v.z, 0.f, std::min(8.f * m * kGravity, mc * std::max(0.f, 1.f - v.z) / dt));
             const float sideways = std::sqrt(v.x * v.x + v.y * v.y);
             // Friction limited by what stops the point in one step.
             const float f = std::min(0.55f * N, mc * sideways / dt * 0.3f);

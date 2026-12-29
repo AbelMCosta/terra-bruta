@@ -283,11 +283,15 @@ EdgeResult Terrain::CutEdge(const EdgeStroke& st)
             const Vec3 near(px + sign * fx * reach, py + sign * fy * reach, 0.f);
             for (int part = 0; part < parts; ++part)
             {
-                bool shut = RoomUnder(dest) <= 0.f;
+                // The lowest one that has not had its share in this step, then any other, a place under a machine last.
+                const auto rank = [&](int j) { return RoomUnder(j) <= 0.f ? 2 : Raised(j) < kRaise ? 0 : 1; };
+                int best = rank(dest);
                 if (parts > 1) ForDisc(near, 1.8f, [&](int j, float)
                 {
                     const float jx = g.origin.x + (j % g.nx) * g.cell - st.currA.x, jy = g.origin.y + (j / g.nx) * g.cell - st.currA.y;
-                    if (!blocked[j] && sign * (jx * fx + jy * fy) > (backward ? band : 0.f) && (g.h[j] < g.h[dest] || shut) && RoomUnder(j) > 0.f) { dest = j; shut = false; }
+                    if (blocked[j] || sign * (jx * fx + jy * fy) <= (backward ? band : 0.f)) return;
+                    const int own = rank(j);
+                    if (own < best || (own == best && g.h[j] < g.h[dest])) { dest = j; best = own; }
                 });
                 AddLoose(dest, m, moist);
                 Refresh(dest);

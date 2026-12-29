@@ -25,6 +25,13 @@ void Terrain::WakeFar(int i)
         }
 }
 
+float Terrain::Raised(int i)
+{
+    raised.resize(g.h.size());
+    if (raised[i].round != round) raised[i] = {round, g.h[i]};
+    return g.h[i] - raised[i].from;
+}
+
 void Terrain::Collapse(int budget)
 {
     slabs.erase(std::remove_if(slabs.begin(), slabs.end(), [this](const Slab& s) { return time >= s.until; }), slabs.end());
@@ -38,6 +45,7 @@ void Terrain::Collapse(int budget)
         for (int i : working) queued[i] = 0;
         for (int i : working) CollapseCell(i);
     }
+    ++round;
 }
 
 void Terrain::CollapseCell(int i)
@@ -69,7 +77,9 @@ void Terrain::CollapseCell(int i)
             float e = h - g.h[j] - f.tanRepose * g.cell * kDiag[k] - stand;
             if (e <= 0.f) continue;
             // Under a machine it only trickles in, or it would throw the tracks up. Mud flows.
-            if (const float room = soil == int(ESoil::Mud) ? e : std::max(RoomUnder(j), 0.02f); room < e) { e = room; Push(i); }
+            const float room = soil == int(ESoil::Mud) ? e : std::min(kRaise - Raised(j), std::max(RoomUnder(j), 0.02f));
+            if (room < e) { e = room; Push(i); }
+            if (e <= 0.f) continue;
             to[k] = j;
             excess[k] = e;
             sum += e;

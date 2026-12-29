@@ -219,6 +219,7 @@ private:
     void Collapse(int budget);
     float RoomUnder(int i) const;               // m that the ground may still rise there: 1e9 unless a machine stands over it
     void CollapseCell(int i);
+    float Raised(int i);                        // m that a column is higher than when first asked for since the last slides
     void StepClods(float dt);
     void StepHydrology();
     void StepWater(float dt);
@@ -284,6 +285,10 @@ private:
     std::vector<Contact> contacts = std::vector<Contact>(kContacts);
     unsigned waterTick = 0;
     float rain = 0.f;
+    static constexpr float kRaise = 0.06f;      // m a step: soil takes its time to fall, a hole does not fill at once
+    struct Raise { uint32_t round = 0; float from = 0.f; };
+    std::vector<Raise> raised;
+    uint32_t round = 1;
     int hydroCursor = 0, waterCursor = 0, awakeCount = 0;
     uint32_t rng = 0x9E3779B9u;
     // While a save copies the grains as ground: what each cell held before, put back right after (LaidDown in GrainSim.h).
