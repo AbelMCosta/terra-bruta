@@ -87,7 +87,7 @@ void GrainSim::PutBack(const Vec3& p, int soil, float eq, float moist)
         if (w[k] > 0.f) { t.AddLooseOne(at[k], soil, depth * w[k], moist); t.Refresh(at[k]); }
 }
 
-void GrainSim::Spawn(int soil, float eq, float moist, const Vec3& lo, const Vec3& hi, const Vec3& vel, const std::vector<GrainTool>* tools, float size)
+void GrainSim::Spawn(int soil, float eq, float moist, const Vec3& lo, const Vec3& hi, const Vec3& vel, const std::vector<GrainTool>* tools, float size, bool within)
 {
     const GrainMix mix = GetGrainMix(static_cast<ESoil>(soil), moist);
     const float swell = Soils().swell[soil];
@@ -109,11 +109,13 @@ void GrainSim::Spawn(int soil, float eq, float moist, const Vec3& lo, const Vec3
         r.eq -= need;
         r.next = 0.f;
         // Of a few random places the one furthest from the grains just made.
+        // Loosened soil: the whole grain lies where the soil was, or the surface would jump up by its radius.
+        const float inset = within ? std::min(radius, 0.5f * (hi.z - lo.z)) : 0.f;
         Vec3 best;
         float far = -1.f;
         for (int c = 0; c < 6 && far < 4.f * radius * radius; ++c)
         {
-            Vec3 p(Lerp(lo.x, hi.x, Random()), Lerp(lo.y, hi.y, Random()), Lerp(lo.z, hi.z, Random()));
+            Vec3 p(Lerp(lo.x, hi.x, Random()), Lerp(lo.y, hi.y, Random()), Lerp(lo.z + inset, hi.z - inset, Random()));
             for (int k = 0; tools && k < int(tools->size()); ++k)
             {
                 // Soil starts on the working side of a plate, never inside or behind it.
@@ -202,7 +204,7 @@ void GrainSim::Carve(const std::vector<GrainTool>& tools)
         t.WakeFar(i);
         const float x = g.origin.x + float(i % g.nx) * cell, y = g.origin.y + float(i / g.nx) * cell, half = 0.5f * cell;
         for (int s = 0; s < kSoilCount; ++s)
-            if (m.eq[s] > 0.f) Spawn(s, m.eq[s] * area, moist, Vec3(x - half, y - half, to + 0.02f), Vec3(x + half, y + half, std::max(from, to + 0.12f)), vel * 0.8f, &tools);
+            if (m.eq[s] > 0.f) Spawn(s, m.eq[s] * area, moist, Vec3(x - half, y - half, to + 0.02f), Vec3(x + half, y + half, std::max(from, to + 0.12f)), vel * 0.8f, &tools, 1.f, true);
     }
 }
 
@@ -307,12 +309,33 @@ void GrainSim::MergeHeaps(float wait)
     piles.assign(size_t(cnx) * cny, -1);
     crest.assign(size_t(cnx) * cny, -1e9f);
     sums.clear();
+    // A blade squeezes its heap: such grains hold more soil than fits below the surface that is seen of them. A column
+    // takes only what does fit; the rest stays loose on top and runs off, instead of the ground jumping up.
+    stays.assign(size_t(cnx) * cny, 0.f);
+    const auto columnOf = [&](const Point& p) { return static_cast<int>(Clamp((p.y - g.origin.y) / cell - cy0 + 0.5f, 0.f, float(cny - 1))) * cnx + static_cast<int>(Clamp((p.x - g.origin.x) / cell - cx0 + 0.5f, 0.f, float(cnx - 1))); };
+    const auto goes = [&](size_t i) { const Spot& spot = spots[spotOf(node[i].p.x, node[i].p.y)]; return spot.go && (calm(body[i]) || slow(i)) && !(spot.still && kept(node[i].p)); };
+    for (size_t i = 0; i < node.size(); ++i)
+        if (goes(i))
+        {
+            const int k = columnOf(node[i].p);
+            stays[k] += body[i].eq * Lerp(Soils().swell[body[i].soil], Soils().shrink[body[i].soil], kPacked) / (cell * cell);
+            crest[k] = std::max(crest[k], node[i].p.z + 0.5f * node[i].p.r);
+        }
+    for (int y = 0; y < cny; ++y)
+        for (int x = 0; x < cnx; ++x)
+        {
+            float& s = stays[size_t(y) * cnx + x];
+            if (s <= 0.f) continue;
+            const float room = std::max(0.f, crest[size_t(y) * cnx + x] - g.h[size_t(cy0 + y) * g.nx + cx0 + x]);
+            s = Clamp(1.f - room / s, 0.f, 1.f);
+        }
+    crest.assign(size_t(cnx) * cny, -1e9f);
     size_t keep = 0;
     for (size_t i = 0; i < node.size(); ++i)
     {
         const Body& b = body[i];
-        const Spot& spot = spots[spotOf(node[i].p.x, node[i].p.y)];
-        if (spot.go && (calm(b) || slow(i)) && !(spot.still && kept(node[i].p)))
+        // Which ones stay is drawn by their number, the same everywhere.
+        if (goes(i) && float(b.id * 2654435761u >> 8) / 16777216.f >= stays[columnOf(node[i].p)])
         {
             const float fx = Clamp((node[i].p.x - g.origin.x) / cell - cx0, 0.f, float(cnx - 1) - 0.001f), fy = Clamp((node[i].p.y - g.origin.y) / cell - cy0, 0.f, float(cny - 1) - 0.001f);
             const int x = static_cast<int>(fx), y = static_cast<int>(fy);
@@ -443,6 +466,9 @@ void GrainSim::Merge()
             const Vec3 l = g.curr.ToLocal(Vec3(node[i].p.x, node[i].p.y, node[i].p.z));
             go = std::fabs(l.x) > g.half.x + 0.15f || std::fabs(l.y) > g.half.y + 0.15f || std::fabs(l.z) > g.half.z + 0.15f;
         }
+        // Grains that a blade has squeezed into each other hold more soil than fits below them. The ground rises to
+        // where the grain lies and no further; the next one waits until it has been lifted.
+        go = go && t.HeightAt(node[i].p.x, node[i].p.y) < node[i].p.z + 0.5f * node[i].p.r;
         if (go)
         {
             PutBack(Vec3(node[i].p.x, node[i].p.y, node[i].p.z), b.soil, b.eq, b.moisture);

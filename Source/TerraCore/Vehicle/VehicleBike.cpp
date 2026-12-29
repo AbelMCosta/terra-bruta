@@ -42,7 +42,10 @@ void Machine::BikeControl(float dt)
     const float wantLean = Clamp(std::atan(v * Lerp(yawRate, wantYaw, 0.6f) / kGravity), -0.75f, 0.75f);
 
     // Bars: geometry for the wanted turn, corrected towards the actual yaw rate, limited by slip.
-    const float slide = v > 2.f ? std::atan2(Dot(B[0].v, right), v) : 0.f;
+    // The slide is that of the rear wheel: the middle of the bike points off its path in every tight turn, also without
+    // any slip, and steering after that would tighten the turn by itself.
+    const float back = S.body[0].com.x - S.contacts[1].pos.x;
+    const float slide = v > 2.f ? std::atan2(Dot(B[0].v, right) - back * yawRate, v) : 0.f;
     float bars = std::atan(wantYaw * wheelbase / std::max(v, 1.f));
     if (v < 1.f) bars = Lerp(Lean * 0.65f, bars, v);
     if (v > 2.f) bars += Clamp(0.25f * (wantYaw - yawRate), -0.12f, 0.12f) + Clamp(slide, -0.3f, 0.3f);
@@ -63,7 +66,8 @@ void Machine::BikeControl(float dt)
         const float ease = Clamp(1.f - 5.f * (slip - 0.25f), 0.f, 1.f);
         // Brake force follows the load on the tyre and leaves some grip for holding the line.
         const float most = 0.5f * C[i].N * S.units[size_t(i)].radius * std::cos(std::min(1.f, 1.3f * std::fabs(lean)));
-        if (!(In.handbrake && S.units[size_t(i)].hand) && v > 1.f) UnitBrake[i] = std::min(UnitBrake[i], most) * ease;
+        // Rolling back down a steep face there is no line to hold: he pulls the brakes for all they are worth.
+        if (!(In.handbrake && S.units[size_t(i)].hand) && Speed > 1.f) UnitBrake[i] = std::min(UnitBrake[i], most) * ease;
         if (i == 1 && UnitTorque[1] > 0.f) 
         {
             // Upright he lets it dig: loose soil gives its best pull at more slip than leaves grip for a turn.
@@ -100,7 +104,7 @@ void Machine::BikeControl(float dt)
             const float target = -shift * 6.f; // body English rotates a flying bike
             // Left alone he levels it with throttle, rear brake and his weight.
             if (std::fabs(shift) > 0.05f) P.AddTorque(Ids[0], right * Clamp(45.f * (pitchRate - target * 0.35f), -170.f, 170.f));
-            else P.AddTorque(Ids[0], right * Clamp(110.f * pitch + 70.f * pitchRate, -280.f, 280.f));
+            else P.AddTorque(Ids[0], right * Clamp(200.f * pitch + 100.f * pitchRate, -390.f, 390.f)); // 80 kg moved 50 cm, as on the ground
             P.AddTorque(Ids[0], {0.f, 0.f, -25.f * yawRate});
         }
         else if (C[0].N <= 0.f && pitch > 0.25f)

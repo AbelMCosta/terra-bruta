@@ -112,7 +112,7 @@ void GrainSim::Loosen(Mix& m, float moist, const Vec3& lo, const Vec3& hi, const
 {
     Finish();
     for (int s = 0; s < kSoilCount; ++s)
-        if (m.eq[s] > 0.f) { Spawn(s, m.eq[s], moist, lo, hi, vel, nullptr, s == int(ESoil::Mud) ? 1.f : Coarse()); m.eq[s] = 0.f; }
+        if (m.eq[s] > 0.f) { Spawn(s, m.eq[s], moist, lo, hi, vel, nullptr, s == int(ESoil::Mud) ? 1.f : Coarse(), true); m.eq[s] = 0.f; }
     heapKnown = false;
 }
 
@@ -128,6 +128,7 @@ void GrainSim::LoosenAhead(const EdgeStroke& st, const Vec3& f)
     // loose where it is. Undisturbed ground is left to the edge. Soil put in front of the face instead would find
     // the place taken.
     constexpr float kSlope = 0.8f, kNear = 0.3f; // rise of the failure surface; m that is loose at once
+    constexpr float kLayer = 0.3f; // m of a column in one step, from the top: a metre at once would swell like an explosion
     constexpr int kNewGrains = 600; // in one step: what is left follows in the next ones, or at the edge itself
     Finish();
     Grid& g = t.g;
@@ -148,7 +149,7 @@ void GrainSim::LoosenAhead(const EdgeStroke& st, const Vec3& f)
             const float px = g.origin.x + x * cell, py = g.origin.y + y * cell, dx = px - st.currA.x, dy = py - st.currA.y;
             const float ahead = dx * f.x + dy * f.y, along = (dx * e.x + dy * e.y) / len2;
             if (ahead <= 0.f || ahead > most || along < 0.f || along > 1.f) continue;
-            const float floor = std::max(BankTop(c), Lerp(st.currA.z, st.currB.z, along) + kSlope * std::max(0.f, ahead - kNear)), depth = g.h[i] - floor;
+            const float floor = std::max(g.h[i] - kLayer, std::max(BankTop(c), Lerp(st.currA.z, st.currB.z, along) + kSlope * std::max(0.f, ahead - kNear))), depth = g.h[i] - floor;
             if (depth < 0.03f || int(node.size()) >= capacity - capacity / 10 || stats.spawned > kNewGrains) continue;
             Mix m;
             bool rock = false;
@@ -157,7 +158,7 @@ void GrainSim::LoosenAhead(const EdgeStroke& st, const Vec3& f)
             float loose = 0.f;
             for (int s = 0; s < kSoilCount; ++s) loose += m.eq[s] * Soils().swell[s];
             for (int s = 0; s < kSoilCount; ++s)
-                if (m.eq[s] > 0.f) Spawn(s, m.eq[s] * cell * cell, moist, Vec3(px - half, py - half, floor + 0.02f), Vec3(px + half, py + half, floor + std::max(loose, 0.06f)), Vec3(), nullptr, s == int(ESoil::Mud) ? 1.f : Coarse());
+                if (m.eq[s] > 0.f) Spawn(s, m.eq[s] * cell * cell, moist, Vec3(px - half, py - half, floor + 0.02f), Vec3(px + half, py + half, floor + std::max(std::min(loose, depth), 0.06f)), Vec3(), nullptr, s == int(ESoil::Mud) ? 1.f : Coarse(), true);
             t.Refresh(i);
             t.WakeFar(i);
         }
@@ -320,7 +321,8 @@ void GrainSim::Smear(int i, float z, const Vec3& f)
 
 void GrainSim::Scrape(const EdgeStroke& st, const Vec3& f, float band, const Vec3& toolVel)
 {
-    // Where the edge has just been there is steel: soil that slipped under it is carried along.
+    // Where the edge has just been there is steel: soil that it went through is carried along. What lies lower than the
+    // edge stays there, and the blade passes over it. Lifted in front of the blade it made hops of up to 0.4 m.
     Finish();
     const Vec3 e(st.currB.x - st.currA.x, st.currB.y - st.currA.y, 0.f);
     const float len2 = std::max(1e-6f, e.x * e.x + e.y * e.y);
@@ -330,7 +332,7 @@ void GrainSim::Scrape(const EdgeStroke& st, const Vec3& f, float band, const Vec
         const float dx = p.x - st.currA.x, dy = p.y - st.currA.y, sd = dx * f.x + dy * f.y, along = (dx * e.x + dy * e.y) / len2;
         if (sd >= 0.f || sd < -band || along < 0.f || along > 1.f) continue;
         const float z = Lerp(st.currA.z, st.currB.z, along);
-        if (p.z > z + 0.08f || p.z < z - 0.2f) continue;
+        if (p.z > z + 0.08f || p.z < z) continue;
         p.x += f.x * (p.r - sd);
         p.y += f.y * (p.r - sd);
         p.z = std::max(p.z, t.HeightAt(p.x, p.y) + 0.7f * p.r);

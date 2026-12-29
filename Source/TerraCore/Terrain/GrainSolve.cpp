@@ -11,6 +11,7 @@ namespace
 constexpr int kSweeps = 2;          // per substep, one in each direction
 constexpr float kPush = 1.75f;        // m/s at most with which grains that overlap are moved apart
 constexpr float kCarry = 2.f;       // of the weight of the soil above a contact, what the release may give as speed: enough to carry a pile
+constexpr float kSideways = 0.4f;   // share of the vertical load that soil passes on sideways (earth pressure at rest, 1 - sin of the friction angle)
 constexpr float kMostCarry = 0.4f;  // m/s, the most of it
 constexpr float kMu = 0.44f;        // share of tan(repose) that sliding contacts need: locking does the rest
 constexpr float kMuFast = 0.8f, kFast = 0.5f; // more of it when they really slide, up to this speed in m/s
@@ -268,6 +269,8 @@ void GrainSim::SolvePairs(int k, float h, bool up)
         // Of that release only as much becomes speed as carries the soil above the contact; the rest moves start and
         // end of the substep alike. All of it as speed would add up from grain to grain, and soil squeezed in front
         // of a blade would fly off at many m/s. At the surface nothing lies above, so nothing is thrown.
+        // Grains that part already carry nothing: they get no more speed. Given in every substep all the same, it
+        // summed up to a kick of 0.5 m/s in one frame wherever the blade squeezed the soil.
         // Without overlap only cohesion acts, against moving apart. (Reduced mass left out: sizes are close.)
         const __m128 inside = _mm_cmpgt_ps(pen, zero);
         const __m128 pushIn = _mm_min_ps(pen, _mm_sub_ps(maxBias, mn)), pushOut = _mm_sub_ps(zero, _mm_max_ps(mn, zero));
@@ -277,7 +280,7 @@ void GrainSim::SolvePairs(int k, float h, bool up)
         const __m128 hold = _mm_min_ps(one, _mm_div_ps(_mm_mul_ps(_mm_load_ps(f.mu), _mm_add_ps(_mm_max_ps(push, zero), stick)), slip));
         const __m128 total = _mm_max_ps(_mm_add_ps(wa, wb), tiny);
         const __m128 sa = _mm_and_ps(on, _mm_div_ps(wa, total)), sb = _mm_and_ps(on, _mm_div_ps(wb, total));
-        const __m128 apart = _mm_and_ps(inside, _mm_max_ps(zero, _mm_sub_ps(_mm_sub_ps(push, _mm_max_ps(zero, _mm_sub_ps(zero, mn))), _mm_load_ps(f.carry))));
+        const __m128 apart = _mm_and_ps(inside, _mm_max_ps(zero, _mm_sub_ps(push, _mm_max_ps(zero, _mm_sub_ps(_mm_mul_ps(_mm_load_ps(f.carry), _mm_max_ps(_mm_andnot_ps(_mm_set1_ps(-0.f), nz), _mm_set1_ps(kSideways))), mn)))));
         if (_mm_movemask_ps(_mm_and_ps(on, _mm_cmpgt_ps(apart, zero))))
         {
             const __m128 ma = _mm_mul_ps(apart, sa), mb = _mm_mul_ps(apart, sb);

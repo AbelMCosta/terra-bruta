@@ -148,6 +148,7 @@ public:
     const std::vector<Clod>& Clods() const override { return clods; }
     double TotalMass() const override;
     void Save(std::vector<uint8_t>& out) const override;
+    std::function<void(std::vector<uint8_t>&)> SaveLater() const override;
     bool Load(const uint8_t* data, size_t size) override;
 
     // Extra access for the test.
@@ -199,7 +200,7 @@ private:
     void SpreadThin(const Vec3& pos, const Mix& volumes, float moist);
     void FlushPockets(bool all);
     void SettleClod(size_t k);
-    void CrumbleClod(size_t k);
+    void CrumbleClod(size_t k, float rise = 0.03f); // rise: m that a cell may come up in a step
     void PressClods(const Vec3& pos, float radius);
     void SweepClods(const EdgeStroke& st, const Vec3& f, float band, const Vec3& toolVel, float& room, SoilLoad& picked, float& moistSum);
     void IndexClods();

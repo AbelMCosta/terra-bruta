@@ -3,6 +3,7 @@
 
 #include "TerraMath.h"
 
+#include <functional>
 #include <cstddef>
 #include <memory>
 #include <vector>
@@ -131,6 +132,13 @@ public:
     virtual double TotalMass() const = 0;
 
     virtual void Save(std::vector<uint8_t>& out) const = 0;
+    // The same in two parts: this call only copies what is saved; the function it returns packs the copy, on any thread.
+    virtual std::function<void(std::vector<uint8_t>&)> SaveLater() const
+    {
+        std::vector<uint8_t> all;
+        Save(all);
+        return [all](std::vector<uint8_t>& out) { out = all; };
+    }
     virtual bool Load(const uint8_t* data, size_t size) = 0; // false = unchanged, bad data
 };
 

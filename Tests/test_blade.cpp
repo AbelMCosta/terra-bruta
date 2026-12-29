@@ -78,14 +78,21 @@ void Run(Push& r, float seconds, int threads, float frame)
         for (int k = 0; k < 45; ++k) { const float a = 2.4f * k, d = 1.9f * std::sqrt(k / 45.f); const Vec3 p = w.At(26.f + d * std::cos(a), 12.f + d * std::sin(a)); w.t->Deposit(p, 0.9f, l); w.Run(0.1f); }
     }
     w.Run(2.f);
-    EnableGrains(*w.t, 13333, threads); // the budget of the game: 8 to 10 threads
+    // As in the game (UTerraGrains): the grains take one step a frame, after the machine. The terrain itself steps 30 times
+    // a second; grains that it owns do two steps at once, with twice the way of the blade between them.
+    // BLADE_OLD: grains owned by the terrain and the limits as they were counted until 28 Dec, to compare.
+    static const bool old = std::getenv("BLADE_OLD") != nullptr;
+    std::unique_ptr<GrainField> field;
+    if (old) EnableGrains(*w.t, 13333, threads); // the budget of the game: 8 to 10 threads
+    else field = CreateGrainField(*w.t, 13333, threads);
     GrainSim& sim = *t.grains;
+    const auto calm = [&](float time) { w.Run(time, [&] { if (field) field->Step(kFrame); }); };
     r.cap = sim.Capacity();
     r.repose = Soils().Get(int(r.soil), r.moisture).tanRepose;
     Masses(t, r.soil0);
     const double before = t.TotalMass();
     auto v = w.Make(EVehicle::Dozer, 12.f, 12.f);
-    w.Run(1.f);
+    calm(1.f);
     float ground = 0.f;
     for (int k = 0; k < 80; ++k) ground += w.At(40.f + 0.5f * k, 12.f).z / 80.f; // beyond the heap
     VehicleInput in = Drive(1.f);
@@ -97,6 +104,9 @@ void Run(Push& r, float seconds, int threads, float frame)
     std::vector<float> was(g.h.size()), now(g.h.size()), tip, h1;
     std::vector<Grain> g1;
     int shownFast = 0;
+    std::vector<float> tops;
+    std::vector<Vec3> velBefore;  // by number of the grain
+    std::vector<float> zBefore;
     const std::vector<float> made = g.h;
     Vec3 corners[4];
     float tipSpeed = 0.f;
@@ -139,10 +149,12 @@ void Run(Push& r, float seconds, int threads, float frame)
         const float dt = spiral ? std::min(0.1f, std::max(frame, (sim.Stats().solveMs + 2.f) * 0.001f)) : frame;
         r.longest = std::max(r.longest, dt); r.late += dt > 1.2f * frame;
         w.p->Tick(dt);
+        if (field) field->Step(dt);
         const Vec3 at = v->ModelTransform().pos;
         const VehicleTelemetry tel = v->Telemetry();
         const float blade = std::fabs(tel.speed);
-        // The blade itself, which swings when the machine rocks; what it has given a grain a moment ago wears off as fast as gravity.
+        // The blade itself, which swings when the machine rocks. What it has given a grain is worn off by the soil that
+        // the grain lies on, and friction does that no faster than tan(repose) times gravity.
         {
             const Transform bt = v->ModelTransform();
             float fastest = 0.f;
@@ -152,7 +164,7 @@ void Run(Push& r, float seconds, int threads, float frame)
                 if (f) fastest = std::max(fastest, Length(c - corners[k]) / dt);
                 corners[k] = c;
             }
-            tipSpeed = std::max(std::max(fastest, blade), tipSpeed - kGravity * dt);
+            tipSpeed = std::max(std::max(fastest, blade), tipSpeed - (old ? 1.f : r.repose) * kGravity * dt);
         }
         ++r.frames;
         r.speedMean += blade; r.loadMean += tel.loadFraction;
@@ -202,10 +214,33 @@ void Run(Push& r, float seconds, int threads, float frame)
         }
         // The crest itself, where a fall begins: the surface above is a mean over a cell. Only grains that go with the heap count.
         for (const Grain& q : sim.Grains()) if (LengthSq(q.vel) < Sq(blade + 0.3f)) top = std::max(top, q.pos.z);
+        // A grain on its way down began to fall from where the crest was then: when a heap slides into a pit, its crest is
+        // gone before the grains land. As far back as a fall from the crest to the deepest soil lasts.
+        tops.push_back(top);
+        if (!old)
+        {
+            float deep = top;
+            for (const Grain& q : sim.Grains()) deep = std::min(deep, q.pos.z);
+            const size_t back = size_t(std::sqrt(2.f * (top - deep) / kGravity) / dt) + 1;
+            for (size_t k = tops.size() - std::min(tops.size(), back); k < tops.size(); ++k) top = std::max(top, tops[k]);
+        }
         for (const Grain& q : sim.Grains())
         {
-            const float speed = Length(q.vel), allowed = tipSpeed + std::sqrt(2.f * kGravity * std::max(0.f, top - q.pos.z));
+            const float speed = Length(q.vel);
+            float allowed = tipSpeed + std::sqrt(2.f * kGravity * std::max(0.f, top - q.pos.z));
+            float reach = top + tipSpeed * tipSpeed / (2.f * kGravity);
             const int i = int((q.pos.y - g.origin.y) / g.cell + 0.5f) * g.nx + int((q.pos.x - g.origin.x) / g.cell + 0.5f);
+            if (!old)
+            {
+                // Inertia: a grain that was thrown by the blade keeps that speed, plus what gravity gives, also when the blade
+                // has stopped since. Only the part of its speed that was allowed is carried on, so nothing can creep up.
+                if (q.id >= velBefore.size()) { velBefore.resize(q.id + 1000); zBefore.resize(q.id + 1000, -1e9f); }
+                const Vec3 had = velBefore[q.id];
+                allowed = std::max(allowed, Length(had + Vec3(0.f, 0.f, -kGravity * dt)));
+                reach = std::max(reach, zBefore[q.id] + Dot(had, had) / (2.f * kGravity));
+                velBefore[q.id] = q.vel * std::min(1.f, allowed / std::max(speed, 1e-4f));
+                zBefore[q.id] = std::min(q.pos.z, reach);
+            }
             if (speed - allowed > kSpeedSlack) ++r.fast;
             if (i >= 0 && i < int(now.size()) && q.pos.z > now[size_t(i)] + 0.25f) ++r.air;
             if (speed - allowed > 1.f && std::getenv("BLADE_FAST") && shownFast++ < 25)
@@ -218,7 +253,7 @@ void Run(Push& r, float seconds, int threads, float frame)
                     q.vel.x, q.vel.y, q.vel.z, o ? o->vel.x : 99.f, o ? o->vel.y : 99.f, o ? o->vel.z : 99.f, blade, std::asin(fwd.z) * 57.3f, sim.Stats().merged);
             }
             if (speed - allowed > r.excess) { r.excess = speed - allowed; r.fastAt = f; r.fastX = (q.pos.x - at.x) * fwd.x + (q.pos.y - at.y) * fwd.y; r.fastZ = q.pos.z - ground; r.fastV = q.vel; }
-            r.high = std::max(r.high, q.pos.z - top - tipSpeed * tipSpeed / (2.f * kGravity));
+            r.high = std::max(r.high, q.pos.z - reach);
             r.ahead = std::max(r.ahead, (q.pos.x - at.x) * fwd.x + (q.pos.y - at.y) * fwd.y);
         }
         // A steep front that moves on lifts the cell it enters by its own height: that is motion. A tower is soil that
@@ -265,9 +300,9 @@ void Run(Push& r, float seconds, int threads, float frame)
     r.way = Length(v->ModelTransform().pos - from);
     if (csv) std::fclose(csv);
     v->SetInput(VehicleInput());
-    w.Run(12.f);
+    calm(12.f);
     sim.MergeAll();
-    w.Run(4.f);
+    calm(4.f);
     sim.MergeAll(); // the blade still stands in the soil and has loosened some again
     for (int k = 0; k < 360; ++k) t.Step(1.f / 60.f); // what was just laid down slides to rest; the machine is not asked again
     // The steepest slope of loose soil over half a metre, once all is calm.

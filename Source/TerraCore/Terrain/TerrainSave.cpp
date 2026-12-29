@@ -2,6 +2,7 @@
 #include "GrainSim.h"
 
 #include <cstring>
+#include <memory>
 
 namespace terra
 {
@@ -75,48 +76,36 @@ CellRecord Upgrade(const OldCell& o)
 }
 } // namespace
 
-void Terrain::Save(std::vector<uint8_t>& out) const
+namespace
 {
-    if (grains) grains->MergeAll(); // a save holds soil at rest
-    out.clear();
-    SaveWriter w{out};
+// What a save holds, copied out of the terrain in one go; the slow part (packing, checksum) can then run on any thread.
+struct SaveCopy
+{
     SaveHeader hd{};
-    w.Put(hd);
-    w.Put(time);
-    w.Put(waterLost);
-    w.Put(rain);
-    w.Put(rng);
-    for (const auto& row : pockets)
-        for (const Pocket& p : row)
-        {
-            const float f[6] = {p.volume, p.next, p.moisture, p.pos.x, p.pos.y, p.pos.z};
-            w.Raw(f, sizeof(f));
-        }
-    // Disturbed cells as runs along the rows.
-    const int n = g.nx * g.ny;
-    std::vector<std::pair<int, int>> runs;
-    for (int i = 0; i < n;)
-    {
-        if (!g.touched[i]) { ++i; continue; }
-        const int s = i;
-        while (i < n && g.touched[i]) ++i;
-        runs.push_back({s, i - s});
-    }
-    w.Put(static_cast<uint32_t>(runs.size()));
-    for (const auto& r : runs)
+    std::vector<uint8_t> first, last;          // before and after the cells and the water
+    std::vector<std::pair<int, int>> runs;     // disturbed cells along the rows: first, count
+    std::vector<CellRecord> cells;             // of all runs, one after the other
+    std::vector<float> moisture, water;
+};
+
+void Pack(const SaveCopy& s, std::vector<uint8_t>& out)
+{
+    out.clear();
+    out.reserve(sizeof(SaveHeader) + s.first.size() + s.last.size() + s.runs.size() * 8 + s.cells.size() * sizeof(CellRecord) + s.moisture.size());
+    SaveWriter w{out};
+    w.Put(s.hd);
+    w.Raw(s.first.data(), s.first.size());
+    w.Put(static_cast<uint32_t>(s.runs.size()));
+    const CellRecord* cell = s.cells.data();
+    for (const auto& r : s.runs)
     {
         w.Put(static_cast<int32_t>(r.first));
         w.Put(static_cast<int32_t>(r.second));
-        for (int i = r.first; i < r.first + r.second; ++i)
-        {
-            CellRecord c{};
-            c.c = g.col[i];
-            c.comp = g.comp[i];
-            c.grass = g.grass[i];
-            w.Put(c);
-        }
+        w.Raw(cell, size_t(r.second) * sizeof(CellRecord));
+        cell += r.second;
     }
     // Moisture everywhere (8 bit, run-length), water where present.
+    const int n = static_cast<int>(s.moisture.size());
     const auto rle = [&](auto&& value)
     {
         for (int i = 0; i < n;)
@@ -129,20 +118,69 @@ void Terrain::Save(std::vector<uint8_t>& out) const
             i += k;
         }
     };
-    rle([&](int i) { return static_cast<uint8_t>(Clamp(g.moisture[i], 0.f, 1.f) * 255.f + 0.5f); });
-    rle([&](int i) { return static_cast<uint8_t>(g.water[i] > 0.f ? 1 : 0); });
-    for (int i = 0; i < n; ++i) if (g.water[i] > 0.f) w.Put(g.water[i]);
+    rle([&](int i) { return static_cast<uint8_t>(Clamp(s.moisture[i], 0.f, 1.f) * 255.f + 0.5f); });
+    rle([&](int i) { return static_cast<uint8_t>(s.water[i] > 0.f ? 1 : 0); });
+    for (int i = 0; i < n; ++i) if (s.water[i] > 0.f) w.Put(s.water[i]);
+    w.Raw(s.last.data(), s.last.size());
+
+    SaveHeader hd = s.hd;
+    hd.payload = out.size() - sizeof(SaveHeader);
+    hd.checksum = Fnv(out.data() + sizeof(SaveHeader), out.size() - sizeof(SaveHeader));
+    std::memcpy(out.data(), &hd, sizeof(hd));
+}
+} // namespace
+
+void Terrain::Save(std::vector<uint8_t>& out) const { SaveLater()(out); }
+
+std::function<void(std::vector<uint8_t>&)> Terrain::SaveLater() const
+{
+    if (grains) grains->MergeAll(); // a save holds soil at rest
+    const auto s = std::make_shared<SaveCopy>();
+    SaveWriter w{s->first};
+    w.Put(time);
+    w.Put(waterLost);
+    w.Put(rain);
+    w.Put(rng);
+    for (const auto& row : pockets)
+        for (const Pocket& p : row)
+        {
+            const float f[6] = {p.volume, p.next, p.moisture, p.pos.x, p.pos.y, p.pos.z};
+            w.Raw(f, sizeof(f));
+        }
+    const int n = g.nx * g.ny;
+    size_t total = 0;
+    for (int i = 0; i < n;)
+    {
+        if (!g.touched[i]) { ++i; continue; }
+        const int from = i;
+        while (i < n && g.touched[i]) ++i;
+        s->runs.push_back({from, i - from});
+        total += size_t(i - from);
+    }
+    s->cells.reserve(total);
+    for (const auto& r : s->runs)
+        for (int i = r.first; i < r.first + r.second; ++i)
+        {
+            CellRecord c{};
+            c.c = g.col[i];
+            c.comp = g.comp[i];
+            c.grass = g.grass[i];
+            s->cells.push_back(c);
+        }
+    s->moisture = g.moisture;
+    s->water = g.water;
+    SaveWriter tail{s->last};
     uint32_t live = 0;
     for (const Clod& c : clods) live += c.radius > 0.f;
-    w.Put(live);
+    tail.Put(live);
     for (const Clod& c : clods)
     {
         if (c.radius <= 0.f) continue; // merged since the last step
         const float f[9] = {c.pos.x, c.pos.y, c.pos.z, c.vel.x, c.vel.y, c.vel.z, c.radius, c.moisture, c.age};
-        w.Raw(f, sizeof(f));
-        w.Put(static_cast<uint32_t>(c.soil));
+        tail.Raw(f, sizeof(f));
+        tail.Put(static_cast<uint32_t>(c.soil));
     }
-
+    SaveHeader& hd = s->hd;
     hd.magic = kMagic;
     hd.format = kFormatVersion;
     hd.generator = kGeneratorVersion;
@@ -151,11 +189,8 @@ void Terrain::Save(std::vector<uint8_t>& out) const
     hd.cellsY = g.ny;
     hd.cellSize = g.cell;
     hd.flat = cfg.flat ? 1u : 0u;
-    hd.payload = out.size() - sizeof(SaveHeader);
-    hd.checksum = Fnv(out.data() + sizeof(SaveHeader), out.size() - sizeof(SaveHeader));
-    std::memcpy(out.data(), &hd, sizeof(hd));
+    return [s](std::vector<uint8_t>& out) { Pack(*s, out); };
 }
-
 bool IsOldTerrainSave(const uint8_t* data, size_t size)
 {
     if (!data || size < sizeof(SaveHeader)) return false;

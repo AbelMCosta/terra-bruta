@@ -90,7 +90,7 @@ private:
     void Carve(const std::vector<GrainTool>& tools);
     void Merge();
     void MergeHeaps(float wait);
-    void Spawn(int soil, float eq, float moisture, const Vec3& lo, const Vec3& hi, const Vec3& vel, const std::vector<GrainTool>* tools, float size = 1.f);
+    void Spawn(int soil, float eq, float moisture, const Vec3& lo, const Vec3& hi, const Vec3& vel, const std::vector<GrainTool>* tools, float size = 1.f, bool within = false);
     void AddGrain(const Vec3& pos, const Vec3& vel, float radius, float eq, int soil, float moisture);
     void PutBack(const Vec3& pos, int soil, float eq, float moisture);
     void Window(float dt);
@@ -164,6 +164,7 @@ private:
     std::vector<Spot> spots;                    // scratch of MergeHeaps
     std::vector<Sum> sums;
     std::vector<int> flood, piles;
+    std::vector<float> stays;                    // share of the grains over a column that do not fit into it
     std::vector<float> crest;                   // of the merged grains, per column
     std::vector<float> low;                     // scratch of Carve
     struct Work { float x0, y0, x1, y1; double until; };

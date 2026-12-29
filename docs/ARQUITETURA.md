@@ -193,7 +193,12 @@ Rules of the grain solver that keep a pushed heap calm (28 Dec, checked by `Test
 - Where a tool works, soil is loosened gradually (at most 600 new grains a step), a heap does not merge back while the
   tool is in it, and what merges is laid where it lies. No soil waits in hidden stores to come down on one column.
 - Grains grow a little when much soil is moving, and hidden small ones join, so the budget is not used up.
-- A resting lump melts into the ground over several steps (`CrumbleClod`): no cell rises more than 0.03 m a step by it.
+- A resting lump melts into the ground over several steps (`CrumbleClod`): no cell rises more than 0.03 m a step by it,
+  0.08 m under a wheel or track.
+- A grain that parts already gets no more speed from an overlap, and the weight above a contact counts sideways only by
+  `kSideways` (0.4, earth pressure at rest).
+- An edge carries along only grains above it (`Scrape`). New grains lie inside the soil they came from; a column gives at
+  most 0.3 m of soil a step (`LoosenAhead`) and takes back only what fits under the heap that is seen (`MergeHeaps`).
 
 Vibrating roller (28 Dec, `VibrateSoil` in `ToolSurfaces.h`, called by `Machine::PressSoil`): the weight alone decides how
 deep the drum sinks; the blows of the eccentric only pack, deeper and faster, so more passes never plough the road.

@@ -708,6 +708,15 @@ static void TestWorld()
     Check(total / 600 < 3.0, "step under 3 ms with 4 active work areas");
     std::vector<uint8_t> save;
     s = Ms(); t.Save(save); const double sv = Ms() - s;
+    {
+        s = Ms(); const auto later = t.SaveLater(); const double copy = Ms() - s;
+        std::vector<uint8_t> second;
+        t.SetHeight(500, 500, t.HeightAt(0.f, 0.f) + 3.f); // what happens after the copy does not reach the file
+        later(second);
+        std::printf("  copy for a save in the background %.1f ms\n", copy);
+        Check(second == save, "a save packed later is the same file");
+        t.Load(save.data(), save.size());
+    }
     s = Ms(); const bool loaded = t.Load(save.data(), save.size());
     std::printf("  save %.0f ms, %zu KB; load %.0f ms\n", sv, save.size() / 1024, Ms() - s);
     Check(loaded, "world save loads");

@@ -85,14 +85,11 @@ bool UTerraGameSubsystem::SaveGame(int32 Slot, bool bBackground)
     if (!bSessionStarted || !Running()) { return false; }
     FinishSave(true);
     const double Began = FPlatformTime::Seconds();
-    TArray<uint8> Payload;
-    FMemoryWriter Ar(Payload);
-
-    std::vector<uint8_t> Blob;
-    World()->Terrain().Save(Blob);
-    TArray<uint8> Bytes;
-    Bytes.Append(Blob.data(), int32(Blob.size()));
-    Ar << Bytes;
+    // The terrain is copied now and packed where the file is written.
+    const auto Pack = World()->Terrain().SaveLater();
+    const double Copied = FPlatformTime::Seconds();
+    TArray<uint8> Rest;
+    FMemoryWriter Ar(Rest);
 
     Ar << Balance << SaleCarry << OreSoldKg << CrushedM3 << Hours << Rain << BestLap;
     TerraSaveFormat::Look(Ar, PlayerLook);
@@ -159,19 +156,30 @@ bool UTerraGameSubsystem::SaveGame(int32 Slot, bool bBackground)
     if (Props()) { Props()->SaveState(PropBytes); }
     Ar << PropBytes;
 
-    UE_LOG(LogTerra, Display, TEXT("Save %d: %.1f ms to collect %.1f MB"), Slot, (FPlatformTime::Seconds() - Began) * 1000.0, Payload.Num() / 1048576.0);
-    const FString Dest = TerraSaveFormat::Path(Slot);
+    UE_LOG(LogTerra, Display, TEXT("Save %d: game held %.1f ms, %.1f of it for the terrain"), Slot, (FPlatformTime::Seconds() - Began) * 1000.0, (Copied - Began) * 1000.0);
+    const auto Finish = [Dest = TerraSaveFormat::Path(Slot), Pack, Rest = MoveTemp(Rest)]()
+    {
+        std::vector<uint8_t> Blob;
+        Pack(Blob);
+        TArray<uint8> Payload;
+        Payload.Reserve(int32(Blob.size()) + Rest.Num() + 4);
+        FMemoryWriter Head(Payload);
+        int32 Size = int32(Blob.size());
+        Head << Size;   // as an array of bytes, the way ApplySave reads it
+        Payload.Append(Blob.data(), Size);
+        Payload.Append(Rest);
+        return TerraSaveFormat::Write(Dest, Payload);
+    };
     if (bBackground)
     {
-        // The game goes on while the file is written; FinishSave waits for it before any other save or load.
-        Writing = Async(EAsyncExecution::Thread, [Dest, Payload = MoveTemp(Payload)]() { return TerraSaveFormat::Write(Dest, Payload); });
+        // The game goes on meanwhile; FinishSave waits for it before any other save or load.
+        Writing = Async(EAsyncExecution::Thread, Finish);
         return true;
     }
-    const bool bOk = TerraSaveFormat::Write(Dest, Payload);
+    const bool bOk = Finish();
     if (!bOk) { Notify(LOCTEXT("SaveFail", "Não foi possível guardar o jogo."), true); }
     return bOk;
 }
-
 void UTerraGameSubsystem::Deinitialize()
 {
     if (Writing.IsValid()) { Writing.Wait(); }   // the next level may read this file
@@ -185,6 +193,7 @@ void UTerraGameSubsystem::FinishSave(bool bWait)
     Writing = TFuture<bool>();
     if (!bOk) { Notify(LOCTEXT("SaveFail", "Não foi possível guardar o jogo."), true); }
 }
+
 int32 UTerraGameSubsystem::ReadSave(const FString& Path, TArray<uint8>& OutPayload) const
 {
     TArray<uint8> File;

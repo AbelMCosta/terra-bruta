@@ -5,6 +5,7 @@
 #include "Game/TerraGameSubsystem.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Components/AudioComponent.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
@@ -13,6 +14,8 @@
 #include "UI/TerraHUD.h"
 #include "UI/TerraUiSettings.h"
 #include "UnrealClient.h"
+#include "UObject/UObjectIterator.h"
+#include "Vehicles/TerraVehicleActor.h"
 #include "Vehicles/TerraVehicleSound.h"
 
 using namespace TerraSound;
@@ -279,6 +282,45 @@ void TerraSound::RunCheck(const FString& Folder)
             bPass &= Own <= Ceiling + 0.001f;
         }
     }
+    // Switches in the middle of the noise: a pause, and an engine that stops and starts. The steepest step of the 20 ms after
+    // the switch may not exceed the steepest of the steady sound before it, and the end of the off time must be silent.
+    const auto Switch = [&](const TCHAR* Name, const FStereo& S, int32 Off, int32 On)
+    {
+        const auto Steepest = [&S](int32 From, int32 To) { float M = 0.f; for (int32 I = From + 1; I < To; ++I) { M = FMath::Max(M, FMath::Abs(S[2 * I] - S[2 * I - 2])); } return M; };
+        float Left = 0.f;
+        for (int32 I = On - 2400; I < On - 2; ++I) { Left = FMath::Max(Left, FMath::Abs(S[2 * I])); }
+        const float Steady = Steepest(Rate / 2, Off - 100), AtOff = Steepest(Off - 8, Off + 960), AtOn = Steepest(On - 8, On + 960);
+        const bool bOk = AtOff <= 1.05f * Steady && AtOn <= 1.05f * Steady && Left < 0.002f;
+        bPass &= bOk;
+        UE_LOG(LogTerra, Display, TEXT("TERRA_SOUNDTEST %s: step at the stop %.4f, at the start %.4f, steady %.4f; left while off %.5f  %s"), Name, AtOff, AtOn, Steady, Left, bOk ? TEXT("ok") : TEXT("CLICK OR LEAK"));
+        WriteWav(Folder / Name + TEXT(".wav"), S);
+    };
+    {
+        FMix Mix;
+        Mix.Set(Cut0, Cutting(ESoil::Gravel, 0.1f, 0.9f, 1.4f));
+        Mix.Set(Dumping, Pouring(ESoil::Topsoil, 0.3f, 1.5f, 5.f));
+        Mix.Set(Stream, Running(1.f, 2.5f));
+        Mix.Set(Wind, Blowing(0.8f, false));
+        FStereo S;
+        S.SetNumZeroed(2 * 5 * Rate);
+        Mix.Render(S.GetData(), 2 * Rate);
+        Mix.SetBus(EBus::Soil, 0.f); Mix.SetBus(EBus::World, 0.f);
+        Mix.Render(S.GetData() + 4 * Rate, Rate);
+        Mix.SetBus(EBus::Soil, 1.f); Mix.SetBus(EBus::World, 1.f);
+        Mix.Render(S.GetData() + 6 * Rate, 2 * Rate);
+        Switch(TEXT("switch_pause"), S, 2 * Rate, 3 * Rate);
+
+        FTerraSynth Machine;
+        const auto Turn = [&Machine](bool bOn) { Machine.LinkPitch = 0.203f; Machine.TRpm = bOn ? 1400.f : 0.f; Machine.TLoad = bOn ? 0.5f : 0.f; Machine.THyd = Machine.TDig = 0.f; Machine.TSpeed = bOn ? 1.f : 0.f; Machine.TSoft = 0.3f; Machine.TVol = 1.f; };
+        Turn(true);
+        OfMachine(Machine, 1.f);
+        FStereo E = OfMachine(Machine, 2.f);
+        Turn(false);
+        E.Append(OfMachine(Machine, 3.f));
+        Turn(true);
+        E.Append(OfMachine(Machine, 2.f));
+        Switch(TEXT("switch_engine"), E, 2 * Rate, 5 * Rate);
+    }
     UE_LOG(LogTerra, Display, TEXT("TERRA_SOUNDTEST %s"), bPass ? TEXT("PASS") : TEXT("FAIL"));
 }
 
@@ -293,6 +335,9 @@ void UTerraSoundscape::Act()
     const auto Shot = [this](const TCHAR* Name) { FScreenshotRequest::RequestScreenshot(ActFolder / Name, true, false); };
     const auto Next = [&](const TCHAR* What)
     {
+        int32 Playing = 0;
+        for (TObjectIterator<UAudioComponent> It; It; ++It) { Playing += It->GetWorld() == GetWorld() && It->IsPlaying() ? 1 : 0; }
+        UE_LOG(LogTerra, Display, TEXT("TERRA_SOUND after '%s': %d sounds playing in the engine, the mix is %s"), What, Playing, Player && Player->IsPlaying() ? TEXT("one of them") : TEXT("NOT PLAYING"));
         UE_LOG(LogTerra, Display, TEXT("TERRA_SOUND after '%s': went %.1f m"), What, FVector::Dist2D(PC->GetPawn()->GetActorLocation(), ActFrom) * 0.01);
         Report();
         ActFrom = PC->GetPawn()->GetActorLocation();
@@ -338,7 +383,24 @@ void UTerraSoundscape::Act()
             Press(EKeys::W, true);
         }
         break;
-    case 11: if (T > 6.0) { Next(TEXT("wade")); FPlatformMisc::RequestExit(false); } break;
+    case 11: if (T > 6.0)
+        {
+            Next(TEXT("wade"));
+            Press(EKeys::W, false);
+            for (const TWeakObjectPtr<ATerraVehicleActor>& V : World->Vehicles())
+            {
+                if (V.IsValid() && V->VehicleType == ETerraVehicle::Dozer) { PC->GetPawn()->SetActorLocation(V->GetActorLocation() + V->GetActorRightVector() * 330.0 + FVector(0.0, 0.0, 150.0)); break; }
+            }
+        }
+        break;
+    case 12: if (T > 1.5) { Next(TEXT("beside the bulldozer")); Game->ToggleEnterVehicle(PC); } break;
+    case 13: if (T > 9.0) { Next(Cast<ATerraVehicleActor>(PC->GetPawn()) ? TEXT("in the machine, engine on") : TEXT("DID NOT ENTER")); Press(EKeys::W, true); } break;
+    case 14: if (T > 4.0) { Next(TEXT("driving")); Press(EKeys::W, false); Hud->OpenScreen(ETerraScreen::Pause); } break;
+    case 15: if (T > 1.5) { Next(TEXT("paused in the machine")); Hud->CloseAll(); } break;
+    case 16: if (T > 1.5) { const bool bSaved = Game->SaveGame(9); Next(bSaved ? TEXT("saved") : TEXT("SAVE FAILED")); } break;
+    case 17: if (T > 3.0) { const bool bLoaded = Game->LoadGame(9); Next(bLoaded ? TEXT("loaded") : TEXT("LOAD FAILED")); } break;
+    case 18: if (T > 5.0) { Next(TEXT("five seconds after loading")); if (Cast<ATerraVehicleActor>(PC->GetPawn())) { Game->ToggleEnterVehicle(PC); } } break;
+    case 19: if (T > 9.0) { Next(Cast<ATerraVehicleActor>(PC->GetPawn()) ? TEXT("STILL INSIDE") : TEXT("out of the machine")); FPlatformMisc::RequestExit(false); } break;
     default: break;
     }
 }

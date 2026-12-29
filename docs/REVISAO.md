@@ -95,13 +95,17 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - `test_terrain` e `test_vehicle` não foram repetidos hoje; passaram a 28/12.
 - Segurança em rede: ainda não há rede.
 
-## Estado em 29/12/2026, 03:00
+## Estado em 29/12/2026, 06:25
 
-- **2 (fecho do jogo):** passo de luz em paralelo desligado; 10 minutos de teste sem fechos. Falta o teste de 21 minutos completo.
-- **3 e 4 (jogos guardados):** feito e testado. Falta: a gravação automática ainda para o jogo cerca de 0,19 s, porque juntar os dados (13,7 MB) é lento; escrever o ficheiro já é em segundo plano.
-- **5 e 8 (terra e lama):** alteração em `Rascunhos/terreno`, não revista. O teste da mota tem uma falha nova por explicar; os limites do teste da lâmina também mudaram e têm de ser revistos.
-- **6 (fluidez):** reflexos a meia resolução (menos 0,5 a 0,9 ms). Grãos fora da luz indireta: ganho pequeno.
-- **10 (roupa):** a meio, em `Rascunhos/personagem`.
+- **2 (fecho do jogo):** passo de luz em paralelo desligado; 21 minutos de teste sem fechos. Repetir com cada versão grande.
+- **3 e 4 (jogos guardados):** feito. A gravação automática para o jogo 23 ms (antes 126 a 189): o terreno é copiado e o resto corre noutro processador.
+- **5 (terra à frente da lâmina):** salto máximo 0,26 m (antes 0,88; limite 0,10); 9 de 39 verificações ainda falham.
+- **6 (fluidez):** reflexos a meia resolução. Com chuva e o buldózer: 16,4 a 18 ms; objetivo 16,7.
+- **7 (mota):** escorrega 21 graus no pior caso (limite 25). Quedas em montes íngremes: 13 em 768 (antes 29); falta reduzir.
+- **8 (lama):** um só monte; a verificação automática mede mal e vai ser corrigida.
+- **9 e 10 (portas e roupa):** a meio, em `Rascunhos/personagem`.
+- **11 (água que escava):** começado.
 - **12 (primeiros passos):** feito; falta vê-lo jogado do início ao fim.
-- **15 (sons):** escritos; ninguém os ouviu ainda.
-- **21 (compilar de novo):** uma cópia nova do Git não compilava por nomes repetidos; corrigido com `bUseUnity = false`.
+- **15 (sons):** no jogo; ninguém os ouviu ainda.
+- **16 (mudar as teclas):** começado.
+- **21 (compilar de novo):** corrigido com `bUseUnity = false`.

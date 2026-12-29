@@ -178,6 +178,7 @@ void UTerraSoundscape::Machines(float Dt)
         const terra::VehicleTelemetry T = Core->Telemetry();
         const terra::SoilLoad& Load = Core->Load();
         const float Carried = Load.Total();
+        if (FVector::DistSquared(At, M->Edge) > FMath::Square(300.0)) { M->bKnown = false; M->Flow = 0.f; } // put elsewhere, as by loading a game: its load did not fall out
         if (M->bKnown)
         {
             M->Speed += (FMath::Min(float(FVector::Dist(At, M->Edge)) * 0.01f / Dt, 6.f) - M->Speed) * Follow(Dt, 12.f);

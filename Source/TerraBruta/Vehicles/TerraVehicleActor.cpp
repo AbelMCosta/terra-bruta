@@ -13,6 +13,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundWaveProcedural.h"
+#include "Terrain/TerrainView.h"
 #include "TerraWorldSubsystem.h"
 #include "UI/TerraUiSettings.h"
 #include "Vehicle/VehicleLoad.h"

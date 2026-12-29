@@ -134,14 +134,13 @@ void Terrain::SettleClod(size_t k)
 
 // A resting piece falls apart bit by bit. All at once it would lift the ground over the pieces beside it, those would
 // count as buried and follow in the same step: a pit full of them became a tower.
-void Terrain::CrumbleClod(size_t k)
+void Terrain::CrumbleClod(size_t k, float rise)
 {
-    constexpr float kRise = 0.03f; // m that a cell may rise in a step
     Clod& c = clods[k];
     const int cell = CellAt(c.pos.x, c.pos.y), s = static_cast<int>(c.soil);
     if (crumbs.size() != g.h.size()) { crumbs.assign(g.h.size(), 0.f); crumbled.clear(); }
-    const float room = kRise - crumbs[cell];
-    if (room < 0.2f * kRise) return; // its turn comes in a later step
+    const float room = rise - crumbs[cell];
+    if (room < 0.2f * rise) return; // its turn comes in a later step
     const float before = g.h[cell], whole = Volume(c.radius), swell = Soils().swell[s];
     float eat = room * g.cell * g.cell / swell; // into one cell
     const float wide = c.radius + 0.15f;
@@ -178,7 +177,7 @@ void Terrain::PressClods(const Vec3& pos, float radius)
     {
         const Clod& c = clods[k];
         const float dx = c.pos.x - pos.x, dy = c.pos.y - pos.y;
-        if (dx * dx + dy * dy < radius * radius && c.pos.z < HeightAt(c.pos.x, c.pos.y) + 1.5f * c.radius) SettleClod(k);
+        if (dx * dx + dy * dy < radius * radius && c.pos.z < HeightAt(c.pos.x, c.pos.y) + 1.5f * c.radius) CrumbleClod(k, 0.08f); // a big one takes a few steps
     });
 }
 

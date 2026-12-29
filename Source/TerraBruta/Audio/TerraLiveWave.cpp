@@ -8,6 +8,7 @@ void UTerraLiveWave::Setup(int32 SampleRateHz, int32 Channels, TFunction<void(in
     Duration = INDEFINITELY_LOOPING_DURATION;
     SoundGroup = SOUNDGROUP_Effects;
     bLooping = false;
+    bRequiresStopFade = true; // otherwise the engine cuts a computed sound dead: a click when a sounding machine is removed
     VirtualizationMode = EVirtualizationMode::PlayWhenSilent;
 }
 
