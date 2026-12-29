@@ -99,7 +99,7 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 
 - **2 (fecho do jogo):** passo de luz em paralelo desligado; 21 minutos de teste sem fechos. Repetir com cada versão grande.
 - **3 e 4 (jogos guardados):** feito. A gravação automática para o jogo 23 ms (antes 126 a 189): o terreno é copiado e o resto corre noutro processador.
-- **5 (terra à frente da lâmina):** salto máximo 0,26 m (antes 0,88; limite 0,10); 9 de 39 verificações ainda falham.
+- **5 (terra à frente da lâmina):** com o trabalho do Josh (ramo `fix/autosave-graos`), `test_blade` passa de 11 falhas para 1: o nivelamento automático já não trepa o monte nem capota, e a terra cai aos poucos. Num monte alto demais a máquina para e empurra: corta-se às fatias. Com a lâmina forçada para baixo ainda se vira. Falta o mesmo cuidado no cilindro, na mota e no reboque.
 - **6 (fluidez):** reflexos a meia resolução. Com chuva e o buldózer: 16,4 a 18 ms; objetivo 16,7.
 - **7 (mota):** escorrega 21 graus no pior caso (limite 25). Quedas em montes íngremes: 13 em 768 (antes 29); falta reduzir.
 - **8 (lama):** um só monte; a verificação automática mede mal e vai ser corrigida.
