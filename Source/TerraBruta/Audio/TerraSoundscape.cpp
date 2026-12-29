@@ -30,6 +30,21 @@ terra::ESoil Mostly(const float (&Volume)[terra::kSoilCount])
     for (int32 S = 1; S < terra::kSoilCount; ++S) { if (Volume[S] > Volume[Best]) { Best = S; } }
     return static_cast<terra::ESoil>(Best);
 }
+// One cell as it is drawn. ITerrain::Sample would also map the heaps of loose grains, which costs milliseconds while there are many.
+terra::TerrainSample Look(const terra::ITerrain& T, float X, float Y)
+{
+    const terra::Vec3 O = T.Origin();
+    terra::TerrainVertex V;
+    terra::ReadTerrainPatch(T, FMath::RoundToInt((X - O.x) / T.CellSize()), FMath::RoundToInt((Y - O.y) / T.CellSize()), 1, 1, 1, &V);
+    terra::TerrainSample S;
+    S.height = T.HeightAt(X, Y);
+    S.soil = static_cast<terra::ESoil>(V.soil);
+    S.moisture = V.moisture / 255.f;
+    S.compaction = V.compaction / 255.f;
+    S.grass = V.grass / 255.f;
+    S.waterDepth = V.water;
+    return S;
+}
 float Follow(float Dt, float PerSecond) { return FMath::Min(1.f, Dt * PerSecond); }
 }
 
@@ -176,8 +191,8 @@ void UTerraSoundscape::Machines(float Dt)
 
         const bool bPushes = T.bladeForce > 400.f, bPours = M->Flow > 0.02f, bMoves = FMath::Abs(T.speed) > 0.15f;
         if (!bPushes && !bPours && !bMoves) { continue; } // parked: nothing to ask the ground
-        const terra::TerrainSample Under = bPushes || bPours ? World->Terrain().Sample(Edge.x, Edge.y) : terra::TerrainSample();
-        if (bPushes && Edge.z < Under.height + 0.35f)
+        const terra::TerrainSample Under = bPushes || bPours ? Look(World->Terrain(), Edge.x, Edge.y) : terra::TerrainSample();
+        if (bPushes && Edge.z < Under.height + 1.f)
         {
             FBed B = Cutting(Under.soil, Under.moisture, T.bladeForce / 120000.f, M->Speed);
             B[FBed::Gain] *= Reach(At, kSoilFar, B[FBed::Pan], B[FBed::Cut]);
@@ -192,7 +207,7 @@ void UTerraSoundscape::Machines(float Dt)
             if (B[FBed::Gain] > Dump.Gain) { Dump.Gain = B[FBed::Gain]; Dump.Bed = B; }
         }
         // Wheels or tracks through water.
-        const terra::TerrainSample Low = bMoves ? World->Terrain().Sample(Model.pos.x, Model.pos.y) : terra::TerrainSample();
+        const terra::TerrainSample Low = bMoves ? Look(World->Terrain(), Model.pos.x, Model.pos.y) : terra::TerrainSample();
         if (Low.waterDepth > 0.05f && Model.pos.z < Low.height + 0.5f)
         {
             const float Speed = FMath::Abs(T.speed) * FMath::Clamp(1.f - float(FVector::Dist(V->GetActorLocation(), Ear)) / kWaterFar, 0.f, 1.f);
@@ -274,8 +289,9 @@ void UTerraSoundscape::Grains(float Dt)
 void UTerraSoundscape::Step(const FVector& At, float Speed, float Loud)
 {
     const terra::Vec3 K = TerraUnits::ToCore(At);
-    const terra::TerrainSample S = World->Terrain().Sample(K.x, K.y);
-    const bool bOnTop = K.z > S.height + FMath::Max(0.f, S.waterDepth) + 0.45f; // on a machine or a rock
+    const terra::TerrainSample S = Look(World->Terrain(), K.x, K.y);
+    const bool bOnTop = K.z > S.height + FMath::Max(0.f, S.waterDepth) + 0.45f // on a machine, not on a heap of loose soil
+        && Known.ContainsByPredicate([&At](const FMachine& M) { return M.Actor.IsValid() && FVector::DistSquared(M.Actor->GetActorLocation(), At) < FMath::Square(600.0); });
     FHit H = bOnTop ? StepOn(EGround::Rock, 0.f, Speed) : StepOn(GroundOf(S), S.moisture, Speed);
     H.Gain *= Loud * FMath::FRandRange(0.78f, 1.05f) * Reach(At, kStepFar, H.Pan, H.Cut);
     H.BodyHz *= FMath::FRandRange(0.90f, 1.12f);
@@ -342,7 +358,7 @@ void UTerraSoundscape::Feet(float Dt)
         Step(Sole, Pace, 1.f);
     }
     const terra::Vec3 K = TerraUnits::ToCore(Sole);
-    const terra::TerrainSample S = World->Terrain().Sample(K.x, K.y);
+    const terra::TerrainSample S = Look(World->Terrain(), K.x, K.y);
     if (S.waterDepth > 0.12f && K.z < S.height + S.waterDepth && Pace * S.waterDepth > WadeSpeed * WadeDepth) { WadeSpeed = Pace; WadeDepth = S.waterDepth; }
 }
 
@@ -373,7 +389,7 @@ void UTerraSoundscape::Water(float Dt)
         {
             const terra::TerrainVertex& V = Patch[I];
             const float Speed2 = V.flowX * V.flowX + V.flowY * V.flowY;
-            if (V.water < 0.02f || Speed2 < 0.015f) { continue; }
+            if (V.water < 0.04f || Speed2 < 0.04f) { continue; } // puddles and slow seepage are silent
             const FVector At(100.0 * (O.x + float(X0 + I % Side * Stride) * T.CellSize()), 100.0 * (O.y + float(Y0 + I / Side * Stride) * T.CellSize()), 100.0 * (V.height + V.water));
             const float Near = FMath::Square(FMath::Clamp(1.f - float(FVector::Dist(At, Ear)) / kWaterFar, 0.f, 1.f));
             const float E = FMath::Min(V.water, 0.4f) * FMath::Min(Speed2, 9.f) * Near;
@@ -423,7 +439,7 @@ void UTerraSoundscape::Weather()
 void UTerraSoundscape::Report()
 {
     if (!bLog || Frames == 0) { return; }
-    UE_LOG(LogTerra, Display, TEXT("TERRA_SOUND game thread mean %.3f ms, worst %.3f ms in %d frames | blocks rendered %u, last peak %.3f | steps %d, thuds %d | loudest: cut %.2f %.2f, landing %.2f, dumping %.2f, stream %.2f, wading %.2f, wind %.2f, rain %.2f"),
+    UE_LOG(LogTerra, Display, TEXT("TERRA_SOUND game thread mean %.3f ms, worst %.3f ms in %d frames | blocks rendered %u, highest sample %.3f | steps %d, thuds %d | loudest: cut %.2f %.2f, landing %.2f, dumping %.2f, stream %.2f, wading %.2f, wind %.2f, rain %.2f"),
         Spent / Frames, Worst, Frames, Shared ? Shared->Blocks() : 0u, Shared ? Shared->Level() : 0.f, Steps, Thuds,
         Heard[Cut0], Heard[Cut1], Heard[Landing], Heard[Dumping], Heard[Stream], Heard[Wading], Heard[Wind], Heard[TerraSound::Rain]);
     UE_LOG(LogTerra, Display, TEXT("TERRA_SOUND by part, ms a frame: listener %.4f, machines %.4f, grains %.4f, feet %.4f, water %.4f, weather %.4f"), Took[0] / Frames, Took[1] / Frames, Took[2] / Frames, Took[3] / Frames, Took[4] / Frames, Took[5] / Frames);

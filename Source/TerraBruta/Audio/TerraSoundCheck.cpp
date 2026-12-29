@@ -9,6 +9,7 @@
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/FileHelper.h"
+#include "TerraWorldSubsystem.h"
 #include "UI/TerraHUD.h"
 #include "UI/TerraUiSettings.h"
 #include "UnrealClient.h"
@@ -303,8 +304,8 @@ void UTerraSoundscape::Act()
     switch (ActStep)
     {
     case 0: if (T > 3.0 && Hud && GetWorld()->IsPaused()) { Hud->CloseAll(); } if (T > 6.0) { Next(TEXT("start")); Press(EKeys::W, true); } break;
-    case 1: if (T > 8.0) { Next(TEXT("walk")); Press(EKeys::LeftShift, true); } break;
-    case 2: if (T > 5.0) { Next(TEXT("run")); Press(EKeys::LeftShift, false); Press(EKeys::W, false); } break;
+    case 1: if (T > 8.0) { Next(TEXT("walk")); Press(EKeys::W, false); Press(EKeys::S, true); Press(EKeys::LeftShift, true); } break;
+    case 2: if (T > 5.0) { Next(TEXT("run")); Press(EKeys::LeftShift, false); Press(EKeys::S, false); } break;
     case 3: if (T > 2.0) { Next(TEXT("stand")); Press(EKeys::SpaceBar, true); } break;
     case 4: if (T > 2.0) { Press(EKeys::SpaceBar, false); Next(TEXT("jump")); Shot(TEXT("bright_100.png")); } break;
     case 5: if (T > 1.0) { Prefs->Brightness = 1.4f; Next(TEXT("picture")); } break;
@@ -312,7 +313,32 @@ void UTerraSoundscape::Act()
     case 7: if (T > 1.0) { Prefs->Brightness = 1.f; Game->SetWeather(20.f); Next(TEXT("picture")); } break;
     case 8: if (T > 3.0) { Next(TEXT("rain")); if (Hud) { Hud->OpenScreen(ETerraScreen::Settings); } } break;
     case 9: if (T > 1.5) { Shot(TEXT("settings.png")); PlayClick(); Next(TEXT("settings opened, world paused")); } break;
-    case 10: if (T > 1.5) { Next(TEXT("click while paused")); FPlatformMisc::RequestExit(false); } break;
+    case 10: if (T > 1.5)
+        {
+            Next(TEXT("click while paused"));
+            if (Hud) { Hud->CloseAll(); }
+            // The nearest water a person can stand in.
+            const terra::ITerrain& G = World->Terrain();
+            const terra::Vec3 O = G.Origin();
+            double Best = 1.e18;
+            FVector To = FVector::ZeroVector;
+            terra::TerrainVertex V;
+            for (int32 Y = 40; Y < G.CellsY() - 40; Y += 8)
+            {
+                for (int32 X = 40; X < G.CellsX() - 40; X += 8)
+                {
+                    terra::ReadTerrainPatch(G, X, Y, 1, 1, 1, &V);
+                    const FVector At(100.0 * (O.x + X * G.CellSize()), 100.0 * (O.y + Y * G.CellSize()), 100.0 * V.height + 120.0);
+                    if (V.water > 0.25f && V.water < 0.5f && FVector::DistSquared(At, ActFrom) < Best) { Best = FVector::DistSquared(At, ActFrom); To = At; }
+                }
+            }
+            if (To.IsZero()) { UE_LOG(LogTerra, Warning, TEXT("TERRA_SOUND no water to wade in")); FPlatformMisc::RequestExit(false); break; }
+            PC->GetPawn()->SetActorLocation(To);
+            ActFrom = To;
+            Press(EKeys::W, true);
+        }
+        break;
+    case 11: if (T > 6.0) { Next(TEXT("wade")); FPlatformMisc::RequestExit(false); } break;
     default: break;
     }
 }

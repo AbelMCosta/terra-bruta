@@ -94,3 +94,14 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - Fluidez medida hoje: não se correu o jogo, para não ocupar o computador.
 - `test_terrain` e `test_vehicle` não foram repetidos hoje; passaram a 28/12.
 - Segurança em rede: ainda não há rede.
+
+## Estado em 29/12/2026, 03:00
+
+- **2 (fecho do jogo):** passo de luz em paralelo desligado; 10 minutos de teste sem fechos. Falta o teste de 21 minutos completo.
+- **3 e 4 (jogos guardados):** feito e testado. Falta: a gravação automática ainda para o jogo cerca de 0,19 s, porque juntar os dados (13,7 MB) é lento; escrever o ficheiro já é em segundo plano.
+- **5 e 8 (terra e lama):** alteração em `Rascunhos/terreno`, não revista. O teste da mota tem uma falha nova por explicar; os limites do teste da lâmina também mudaram e têm de ser revistos.
+- **6 (fluidez):** reflexos a meia resolução (menos 0,5 a 0,9 ms). Grãos fora da luz indireta: ganho pequeno.
+- **10 (roupa):** a meio, em `Rascunhos/personagem`.
+- **12 (primeiros passos):** feito; falta vê-lo jogado do início ao fim.
+- **15 (sons):** escritos; ninguém os ouviu ainda.
+- **21 (compilar de novo):** uma cópia nova do Git não compilava por nomes repetidos; corrigido com `bUseUnity = false`.

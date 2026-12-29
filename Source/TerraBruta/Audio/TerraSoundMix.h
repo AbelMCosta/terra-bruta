@@ -60,7 +60,7 @@ public:
     // Audio thread: interleaved stereo.
     void Render(int16* Out, int32 Frames);
     void Render(float* Out, int32 Frames);
-    float Level() const { return Loud.load(std::memory_order_relaxed); }     // highest sample of the last block
+    float Level() { return Loud.exchange(0.f, std::memory_order_relaxed); }     // highest sample since the last call
     uint32 Blocks() const { return Rendered.load(std::memory_order_relaxed); }
 
 private:

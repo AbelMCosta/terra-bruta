@@ -230,7 +230,7 @@ void FMix::Render(float* Out, int32 Frames)
             Highest = FMath::Max(Highest, A * G);
         }
     }
-    Loud.store(Highest, std::memory_order_relaxed);
+    Loud.store(FMath::Max(Highest, Loud.load(std::memory_order_relaxed)), std::memory_order_relaxed);
     Rendered.fetch_add(1, std::memory_order_relaxed);
 }
 

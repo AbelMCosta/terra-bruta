@@ -596,13 +596,14 @@ def reshape(body, who, size):
                 w = smooth(z0, z0 + 4.0, p[2]) * (1 - smooth(z1 - 4.0, z1, p[2])) * (1 - smooth(half - 4.0, half, abs(p[0])))
                 body.P[i] = (p[0], p[1] - (p[1] - most) * w, p[2])
 
-    if who[0] == "M":  # a man's chest is flat: nothing beside the breastbone stands forward of it
+    if who[0] == "M":  # a man's chest is flat: it runs straight from the lower ribs to the collarbones
         top = J["upperarm_l"][2]
-        line = {k: front(k, 2.5) for k in range(int(top) - 36, int(top) + 1)}
-        def breast(z):
-            near_ = [line[k] for k in range(int(z) - 3, int(z) + 4) if line.get(k) is not None]
-            return sum(near_) / len(near_) + 0.4 if near_ else None
-        press(top - 32.0, top - 3.0, breast, 20.0)
+        lo, hi = top - 28.0, top - 3.0
+        ya, yb = front(lo, 3.0), front(hi, 3.0)
+        before = list(body.P)
+        press(lo, hi + 2.0, lambda z: ya + (yb - ya) * (z - lo) / (hi - lo) + 0.6, 21.0)
+        unreal.log("MHPROBE flat %s%d: lower %.1f upper %.1f, %d vertices moved, at most %.1f" % (who, size, ya, yb,
+                   sum(1 for p, q in zip(before, body.P) if p != q), max(math.dist(p, q) for p, q in zip(before, body.P))))
     if size == 2:  # a belly goes in under the belt, without a second fold below it
         za, zb = crotch + 3.0, waist + 3.0
         ya, yb = front(za, 4.0), front(waist - 2.0, 4.0)
