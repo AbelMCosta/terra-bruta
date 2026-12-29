@@ -104,7 +104,8 @@ void Machine::FindContacts(float dt)
         const Vec3 v = VelAt(s.body, c.p);
         const float closing = -Dot(v, c.n) / std::max(0.35f, Dot(up, c.n));
         float N = c.spring * (std::min(e, limitUp) + c.down) + c.damper * closing;
-        if (e > s.bump) N += c.spring * 6.f * (std::min(e, limitUp + 0.1f) - s.bump); // bump stop
+        // The bump stop is rubber: it gives back only a part of the blow, or a hard landing would be a trampoline.
+        if (e > s.bump) N += c.spring * 6.f * (std::min(e, limitUp + 0.1f) - s.bump) * Lerp(1.f, 0.35f, Clamp(-closing / 0.3f, 0.f, 1.f));
         c.N = Clamp(N, 0.f, 9.f * std::max(s.load, B[s.body].mass * kGravity / float(n)));
         c.vf = Dot(v, c.f);
         c.vl = Dot(v, c.r);

@@ -372,6 +372,14 @@ void Machine::Dozer(float dt)
         }
         tilt = Clamp(4.f * Dot(Normalize(b - a), n), -1.f, 1.f) * 1.5f * t.rate[1];
     }
+    else if (const float nose = std::asin(Clamp(-B[0].model.rot.Rotate({1.f, 0.f, 0.f}).z, -1.f, 1.f)); nose > 0.21f && Blade.soil.cutDepth > 0.10f)
+    {
+        // Held down, the blade digs a pit that the machine falls into head first. Nose down in a cut it goes no deeper, and
+        // he lets it out when the cut is deep or the tail is light. Steeper than 25 degrees lifting only drives the blade
+        // forward into the soil and turns the machine over it: it waits until the tail is down again, or until he backs out.
+        lift = std::max(lift, Blade.soil.cutDepth > 0.30f || TailUp() ? 0.35f : 0.f);
+        if (TailUp()) lift *= Clamp((0.45f - nose) / 0.10f, 0.f, 1.f);
+    }
     lift *= lift > 0.f ? std::max(0.15f, Clamp(1.f - 0.35f * Blade.draft / t.torque[0], 0.f, 1.f)) : Stall(Blade.up, t.downForce);
     if (Blade.soil.blockedByRock && Blade.soil.cutDepth > 0.03f && lift <= 0.f) lift = 0.05f; // rides up on rock
     const float share = In.autoGrade ? (Running ? 1.f : 0.f) : flow;

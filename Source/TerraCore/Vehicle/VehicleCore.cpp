@@ -428,7 +428,16 @@ void Machine::PreSubstep(float dt)
 
     const Vec3 fwd = B[0].model.rot.Rotate({1.f, 0.f, 0.f});
     Speed = Dot(VelAt(0, B[0].model.pos), fwd);
-    Throttle = Approach(Throttle, In.throttle, dt * 5.f);
+    float gas = In.throttle;
+    if (S.type == EVehicle::Dozer)
+    {
+        float tail = 0.f;
+        for (size_t i = 0; i < S.contacts.size(); ++i) if (S.contacts[i].pos.x < -0.5f) tail += C[i].N;
+        TailLoad += (tail - TailLoad) * std::min(1.f, 10.f * dt);
+        // The blade holds and the tail comes up: he takes his foot off before the machine goes over it. Reverse still works.
+        if (gas > 0.f && fwd.z < -0.21f && TailUp()) gas = 0.f;
+    }
+    Throttle = Approach(Throttle, gas, dt * 5.f);
     for (int i = 0; i < 4; ++i) Hyd[i] = Approach(Hyd[i], In.hydraulic[i], dt * 6.f);
 
     Tools(dt);

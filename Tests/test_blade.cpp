@@ -91,7 +91,9 @@ void Run(Push& r, float seconds, int threads, float frame)
     r.repose = Soils().Get(int(r.soil), r.moisture).tanRepose;
     Masses(t, r.soil0);
     const double before = t.TotalMass();
-    auto v = w.Make(EVehicle::Dozer, 12.f, 12.f);
+    // BLADE_SHIFT: starts some centimetres further on, because one lucky run proves nothing.
+    const char* shift = std::getenv("BLADE_SHIFT");
+    auto v = w.Make(EVehicle::Dozer, 12.f + (shift ? float(std::atof(shift)) : 0.f), 12.f);
     calm(1.f);
     float ground = 0.f;
     for (int k = 0; k < 80; ++k) ground += w.At(40.f + 0.5f * k, 12.f).z / 80.f; // beyond the heap
@@ -101,7 +103,7 @@ void Run(Push& r, float seconds, int threads, float frame)
     in.gradePoint = w.At(12.f, 12.f);
     in.gradePoint.z = ground - 0.15f;
     const Grid& g = t.Data();
-    std::vector<float> was(g.h.size()), now(g.h.size()), tip, h1;
+    std::vector<float> was(g.h.size()), now(g.h.size()), tip, tipWas, h1;
     std::vector<Grain> g1;
     int shownFast = 0;
     std::vector<float> tops;
@@ -113,6 +115,7 @@ void Run(Push& r, float seconds, int threads, float frame)
     const auto surface = [&](std::vector<float>& s) // ground with the soil that lies on it as grains
     {
         s = g.h;
+        tipWas = tip;
         tip.assign(g.h.size(), -1e9f);
         for (const Grain& q : sim.Grains())
         {
@@ -264,7 +267,10 @@ void Run(Push& r, float seconds, int threads, float frame)
             const size_t i = size_t(y) * g.nx + x;
             if (now[i] - was[i] < std::min(r.rise, kRiseSlack)) continue;
             float beside = -1e9f;
-            for (int dy = -1; dy <= 1; ++dy) for (int dx = -1; dx <= 1; ++dx) beside = std::max(beside, was[i + dy * g.nx + dx]);
+            float grain = -1e9f;
+            for (int dy = -1; dy <= 1; ++dy) for (int dx = -1; dx <= 1; ++dx) { const size_t j = i + dy * g.nx + dx; beside = std::max(beside, was[j]); grain = std::max(grain, tipWas[j]); }
+            // A grain that lay higher next door and rolls down into this cell raises nothing. Ground that rises always counts.
+            if (g.h[i] - beside < kRiseSlack) beside = std::max(beside, grain);
             if (now[i] - beside > kRiseSlack && std::getenv("BLADE_RISE")) std::printf("UP f %d x %.2f y %.2f: %+.2f, pitch %.0f, tip %.2f squeezed %.2f | ground %.2f -> %.2f, surface %.2f -> %.2f, merged %d spawned %d active %d speed %.2f\n", f, g.origin.x + x * g.cell - at.x, g.origin.y + y * g.cell - at.y, now[i] - beside, std::asin(fwd.z) * 57.3f, tip[i] > -1e8f ? tip[i] - ground : -9.f, tip[i] > -1e8f ? (now[i] - g.h[i]) : 0.f, h1.empty() ? 0.f : h1[i] - ground, g.h[i] - ground, was[i] - ground, now[i] - ground, st.merged, st.spawned, st.active, blade);
             if (now[i] - beside > r.rise) { r.rise = now[i] - beside; r.riseAt = f; r.riseX = g.origin.x + x * g.cell - at.x; r.riseUp = now[i] - ground; }
         }
@@ -362,6 +368,7 @@ int main(int argc, char** argv)
         // Not where the driver himself holds the lever down: that digs a pit.
         std::printf("    leant by up to %.0f deg\n", std::acos(Clamp(r.upright, -1.f, 1.f)) * 57.3f);
         if (!r.drop) Check(r.upright > 0.7f, "auto-grade does not climb the heap and tip the machine over");
+        else Check(r.upright > 0.3f, "with the blade held down it digs a pit but does not turn over");
         Check(r.steep < 1.15f * r.repose, "no slope steeper than the soil can lie");
         double turned = 0.0;
         for (int s = 0; s < kSoilCount; ++s) turned = std::max(turned, std::fabs(r.soil1[s] - r.soil0[s]));

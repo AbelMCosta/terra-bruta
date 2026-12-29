@@ -9,7 +9,7 @@
 
 namespace
 {
-struct Case { const char* name; ESoil soil; float comp; bool cut; float finalDepth[2] = {}, bottom = 0.f, width = 0.f, massError = 0.f, waterError = 0.f, ms = 0.f, fan = 0.f, top = 0.f, bank = 0.f, silt = 0.f, foam = 0.f, wet = 0.f, savedMass = 0.f, savedWater = 0.f; bool loads = false; };
+struct Case { const char* name; ESoil soil; float comp; bool cut; float finalDepth[2] = {}, bottom = 0.f, width = 0.f, massError = 0.f, waterError = 0.f, ms = 0.f, fan = 0.f, top = 0.f, bank = 0.f, silt = 0.f, foam = 0.f, wet = 0.f, savedMass = 0.f, savedWater = 0.f; float drunk = 0.f; bool loads = false; };
 
 void Raise(Grid& g, int i, float up, ESoil soil, float comp)
 {
@@ -50,7 +50,7 @@ void Run(Case& k)
             if (std::fabs(Y(i) - mid) < 0.6f && std::fabs(X(i) - 16.f) < 3.5f && g.h[i] > 0.7f) t.SetHeight(i % g.nx, i / g.nx, 0.7f);
     const double m0 = t.TotalMass();
     const auto water = [&] { double v = 0.0; for (int i = 0; i < n; ++i) v += g.water[i] + g.moisture[i] * kSoilStorage; return v * g.cell * g.cell; };
-    const double w0 = water() + t.WaterLost();
+    const double lost0 = t.WaterLost(), w0 = water() + lost0;
     std::printf("%-22s", k.name);
     const auto look = [&](float at)
     {
@@ -101,6 +101,7 @@ void Run(Case& k)
         if (X(i) > 3.f && X(i) < lx - 3.f && Y(i) > 3.f && Y(i) < ly - 3.f) k.top = std::max(k.top, g.h[i]);
     }
     k.massError = float(t.TotalMass() - m0);
+    k.drunk = float(t.WaterLost() - lost0);
     k.waterError = float(water() + t.WaterLost() - w0);
     std::printf("\n    after 20 s: bank moisture %.2f, shine %.2f, silt %.2f, foam %.2f, a save differs by %.2f kg and %.4f m3\n    fan %.2f m, highest %.2f m, %.2f ms a frame, mass error %.2f of %.0f kg, water error %.4f m3\n", k.bank, k.wet, k.silt, k.foam, k.savedMass, k.savedWater, k.fan, k.top, k.ms, k.massError, m0, k.waterError);
 }
@@ -120,6 +121,8 @@ int main()
         Check(k.wet > 0.9f, "the edge of the water shines");
         if (k.soil != ESoil::Clay) Check(k.bank > 0.35f, "and the bank soaks"); // it began at 0.30, and earth takes in about 0.07 in this time; clay needs hours
         if (!k.cut) { Check(k.bottom > 1.45f && k.finalDepth[1] < 0.02f, "a whole dam holds"); continue; }
+        // Loose gravel lets the water sink away below the ground (WaterLost), so nothing stands on the low side.
+        if (k.soil == ESoil::Gravel) { Check(k.drunk > 20.f, "the gravel drinks what runs through"); continue; }
         Check(k.finalDepth[1] > 0.1f, "the low side floods");
     }
     Check(all[0].bottom < 0.4f && all[0].width > 2.5f, "sand: the stream digs the cut deeper and wider");

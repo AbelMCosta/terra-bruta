@@ -104,7 +104,7 @@ void Machine::BikeControl(float dt)
             const float target = -shift * 6.f; // body English rotates a flying bike
             // Left alone he levels it with throttle, rear brake and his weight.
             if (std::fabs(shift) > 0.05f) P.AddTorque(Ids[0], right * Clamp(45.f * (pitchRate - target * 0.35f), -170.f, 170.f));
-            else P.AddTorque(Ids[0], right * Clamp(200.f * pitch + 100.f * pitchRate, -390.f, 390.f)); // 80 kg moved 50 cm, as on the ground
+            else P.AddTorque(Ids[0], right * Clamp(700.f * pitch + 220.f * pitchRate, -390.f, 390.f)); // 80 kg moved 50 cm, as on the ground
             P.AddTorque(Ids[0], {0.f, 0.f, -25.f * yawRate});
         }
         else if (C[0].N <= 0.f && pitch > 0.25f)

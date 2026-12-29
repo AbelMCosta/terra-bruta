@@ -27,6 +27,12 @@ O jogo está em desenvolvimento e o nome é provisório.
 
 **Terra solta que já não entra nas máquinas.** O chão já não cresce por dentro do cilindro quando lhe cai terra em cima: fica menos levantado e sai dali mais depressa. A mota tem agora a mesma proteção.
 
+**Mota que aterra melhor.** O piloto corrige mais cedo no ar e a suspensão absorve a pancada, por isso já não cai ao saltar montes íngremes.
+
+**Buldózer que não dá a volta.** Com a lâmina forçada para baixo, alivia quando a traseira perde apoio. O chão também já não dá saltos à frente da lâmina.
+
+**Água e lama mais naturais.** A corrente escava mais fundo e mais largo na areia, com margens que caem. A lama despejada pelo camião espalha-se num só monte.
+
 Também entraram roupa nova para as personagens, portas de cabina que se abrem, sons novos e a escolha das teclas.
 
 ## Como se joga

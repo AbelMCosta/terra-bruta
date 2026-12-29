@@ -76,8 +76,8 @@ void Terrain::CollapseCell(int i)
             if (blocked[j]) continue;
             float e = h - g.h[j] - f.tanRepose * g.cell * kDiag[k] - stand;
             if (e <= 0.f) continue;
-            // Under a machine it only trickles in, or it would throw the tracks up. Mud flows.
-            const float room = soil == int(ESoil::Mud) ? e : std::min(kRaise - Raised(j), std::max(RoomUnder(j), 0.02f));
+            // Under a machine it only trickles in, or it would throw the tracks up: 2 cm a step jacked a dozer over its blade. Mud flows.
+            const float room = soil == int(ESoil::Mud) ? e : std::min(kRaise - Raised(j), std::max(RoomUnder(j), 0.005f));
             if (room < e) { e = room; Push(i); }
             if (e <= 0.f) continue;
             to[k] = j;
@@ -136,7 +136,7 @@ void Terrain::CollapseCell(int i)
     // clay below its foot holds no loose grains up.
     const bool grainy = t.granular[c.bankSoil[first]];
     float cohesion = 0.f, tanPhi = 0.f, density = 0.f;
-    const auto strength = [&](float height)
+    const auto strength = [&](float height, float moist)
     {
         cohesion = tanPhi = density = 0.f;
         float left = grainy ? Clamp(height, 0.02f, thick) : thick, sum = 0.f;
@@ -144,7 +144,7 @@ void Terrain::CollapseCell(int i)
         {
             if (c.bank[k] <= 0.f) continue;
             const float part = std::min(left, c.bank[k]);
-            const SoilFast& f = t.Get(c.bankSoil[k], g.moisture[i]);
+            const SoilFast& f = t.Get(c.bankSoil[k], moist);
             cohesion += f.cohesion * part;
             tanPhi += f.tanPhi * part;
             density += t.density[c.bankSoil[k]] * part;
@@ -169,7 +169,7 @@ void Terrain::CollapseCell(int i)
     float least = 1e9f;
     for (int k = first; k < kBankLayers; ++k) if (c.bank[k] > 0.f) least = std::min(least, t.Get(c.bankSoil[k], g.moisture[i]).tanPhi);
     least *= 0.999f;
-    if (!grainy) strength(0.f);
+    if (!grainy) strength(0.f, g.moisture[i]);
     for (int r = 0; r < 4; ++r)
         for (int k = 0; k < 8; ++k)
         {
@@ -179,7 +179,8 @@ void Terrain::CollapseCell(int i)
             const float dist = g.cell * kDiag[k] * kReach[r], drop = h - over - g.h[j];
             if (drop <= 0.1f * dist + 0.02f) continue; // flatter than any soil fails
             if (drop <= least * dist + 0.02f) continue;
-            if (grainy) strength(drop);
+            // Damp grains hold together, wet ones do not: with its foot in the water the face has nothing to stand on.
+            if (grainy) strength(drop, g.water[j] > 0.02f ? 1.f : g.moisture[i]);
             if (drop <= tanPhi * dist + 0.02f) continue;
             const float cosPhi = 1.f / std::sqrt(1.f + tanPhi * tanPhi), sinPhi = tanPhi * cosPhi;
             const float hyp = std::sqrt(dist * dist + drop * drop);

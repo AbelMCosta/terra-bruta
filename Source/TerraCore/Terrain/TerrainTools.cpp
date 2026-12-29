@@ -98,6 +98,7 @@ void LayLoose(Column& c, int soil, float eq)
 
 void Terrain::AddLooseOne(int i, int soil, float eq, float moist)
 {
+    Raised(i); // remembers how high it was before: what comes later in this step counts from there
     if (eq <= 0.f) return;
     Column& c = g.col[i];
     if (undo) undo->push_back({i, c, g.comp[i], g.moisture[i], g.water[i], g.grass[i], g.touched[i]});

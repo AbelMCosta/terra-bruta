@@ -380,7 +380,9 @@ void GrainSim::MergeHeaps(float wait)
             const Column& c = t.g.col[i];
             const float most = LooseHeight(c, 0.f), least = LooseHeight(c, 1.f), want = sum / count - BankTop(c);
             if (t.g.h[i] - BankTop(c) <= want || most - least < 1e-4f) continue;
-            t.g.comp[i] = std::max(t.g.comp[i], std::min(kPacked, (most - want) / (most - least)));
+            // Poured mud is not firm because it lies in a heap: it would keep its waves instead of running flat.
+            const float packed = LooseSoil(c) == int(ESoil::Mud) ? 0.2f : kPacked;
+            t.g.comp[i] = std::max(t.g.comp[i], std::min(packed, (most - want) / (most - least)));
             t.Refresh(i);
         }
 }
@@ -471,6 +473,8 @@ void GrainSim::Merge()
         // Grains that a blade has squeezed into each other hold more soil than fits below them. The ground rises to
         // where the grain lies and no further; the next one waits until it has been lifted.
         go = go && t.HeightAt(node[i].p.x, node[i].p.y) < std::min(node[i].p.z + 0.5f * node[i].p.r, Under(node[i].p.x, node[i].p.y));
+        // Nor do several of them lift one column in the same step: the others follow one by one.
+        go = go && t.Raised(t.CellAt(node[i].p.x, node[i].p.y)) + 0.5f * b.eq / (cell * cell) < 0.08f;
         if (go)
         {
             PutBack(Vec3(node[i].p.x, node[i].p.y, node[i].p.z), b.soil, b.eq, b.moisture);

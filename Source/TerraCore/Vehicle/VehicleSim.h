@@ -109,6 +109,8 @@ private:
     Transform Model(int body) const;
     void ReadBodies();
     Vec3 VelAt(int body, const Vec3& p) const { return B[body].v + Cross(B[body].w, p - B[body].com); }
+    float TailLoad = 1e9f;       // N on the rear of a dozer's tracks, smoothed over a tenth of a second
+    bool TailUp() const { return S.type == EVehicle::Dozer && TailLoad < 0.03f * B[0].mass * kGravity; }
     void Push(int body, const Vec3& force, const Vec3& at) { P.AddForce(Ids[body], force, at); }
     void UpdateMass();
     void UpdateShapes();
