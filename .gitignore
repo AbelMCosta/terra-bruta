@@ -5,7 +5,10 @@
 !/CONTRIBUTING.md
 !/TerraBruta.uproject
 !/Assets/
+!/.gitattributes
 !/Config/
+!/Content/
+!/Rascunhos/
 !/Data/
 !/docs/
 !/Source/
@@ -15,6 +18,10 @@
 /docs/imagens/
 # Epic Games content: may not be redistributed. See CONTRIBUTING.md.
 /Tools/Editor/human/tex/
+/Content/Terra/Character/Human/
+/Content/Terra/MHProbe/
+/Content/Terra/MHSource/
+/Content/Characters/
 TerraHumanMocapData.inl
 
 *.zip

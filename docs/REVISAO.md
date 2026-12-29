@@ -1,0 +1,96 @@
+# Revisão geral de 29/12/2026
+
+Feita antes de mexer em mais alguma coisa, com as skills bug-triage, perf-profile, tech-debt, balance-check, ux-review, security-audit, test-evidence-review e release-checklist.
+
+Gravidade: **S1** fecha o jogo ou perde dados, **S2** função importante com defeito, **S3** incomoda, **S4** aspeto.
+
+## Ordem de prioridade
+
+### 1. Não perder nada nem fechar sozinho
+
+| # | O quê | Gravidade | O que se viu | O que fazer |
+|---|---|---|---|---|
+| 1 | O jogo que se joga, os jogos guardados e os conteúdos vivem numa pasta temporária | S1 | 272 dos 394 ficheiros de `Content` são mais novos do que a única cópia (25/12) | Passar o jogo para uma pasta normal, cópia nova, atalho atualizado |
+| 2 | O jogo fechou com erro da placa gráfica após 20 minutos | S1 | "GPU Crash", falha de memória num cálculo da placa; causa por determinar | Registo detalhado da placa gráfica, sessão longa automática (soak-test), isolar o efeito |
+| 3 | A gravação automática (5 em 5 minutos) usa o mesmo espaço que F5 | S2 | `TerraGameSubsystem.cpp:616`, `TerraPlayerController.cpp:182` | Espaço próprio para a automática |
+| 4 | Uma mudança de formato inutiliza os jogos guardados, com mensagem errada | S2 | `TerraSave.cpp:159` recusa outra versão; a cópia `.bak` não é tentada se o conteúdo falhar mais à frente | Ler as versões anteriores, tentar a cópia, mensagem certa |
+
+### 2. Física da escavação (o mais importante para quem joga)
+
+| # | O quê | Gravidade | O que se viu | O que fazer |
+|---|---|---|---|---|
+| 5 | A terra salta e voa à frente da lâmina | S2 | `test_blade`: 23 falhas (superfície aos saltos 12, grãos depressa demais 10, alto demais 1) | Limitar a energia dada aos grãos; troca suave entre grão e chão |
+| 6 | Quebras de fluidez ao enfiar a lâmina depressa | S2 | Visto em jogo; 50 a 55 imagens/s a 1440p, objetivo 60 | Medir com o computador livre e atacar o maior custo |
+| 7 | Mota escorrega um pouco demais no molhado e cai em montes | S3 | `test_bike`: 26° com limite de 25°; `test_grain_vehicle`: 5 quedas em 128 | Afinar aderência; repetir após cada mudança no terreno |
+| 8 | Lama despejada não faz um só monte | S3 | `test_grain_vehicle`: segundo monte de 0,25 m | Rever o assentar da lama |
+
+### 3. Personagem (pedido antes da água)
+
+| # | O quê | Gravidade | O que fazer |
+|---|---|---|---|
+| 9 | Porta aberta e corrimãos cruzam-se; o braço atravessa a porta na pá | S3 | Afastar os corrimãos ou mudar a dobradiça |
+| 10 | Peito na T-shirt, cinta, colete em primeira pessoa, triângulos na manga | S3 | Refazer a roupa e fotografar |
+
+### 4. Água e terra molhada
+
+| # | O quê | Gravidade | O que se viu | O que fazer |
+|---|---|---|---|---|
+| 11 | A corrente não arranca terra | S2 | `test_water`: 7 falhas esperadas | Erosão, depósito, água barrenta, espuma, margens molhadas |
+
+### 5. Perceber e gostar do jogo
+
+| # | O quê | Gravidade | O que se viu | O que fazer |
+|---|---|---|---|---|
+| 12 | Quem começa não é ensinado | S2 | Só uma mensagem de boas-vindas; funções como nivelar ou estacas não foram descobertas | Guia de 5 passos num jogo novo, avança sozinho e esconde-se com N (escrito, por testar) |
+| 13 | Missão da estrada | feito | Verificado no código a 29/12: já diz, em metros, o que falta calcar, nivelar, baixar ou secar | Confirmar em jogo |
+| 14 | Dinheiro desequilibrado | S3 | Só o salto era injusto: paga 7 000 € e exigia um camião de 48 000 €. Preços do minério: não avaliado, falta tempo de jogo medido | Camião passa a ser emprestado (feito, por testar) |
+| 15 | Quase só há som das máquinas | S3 | Sem passos, água, vento ou terra; um só volume | Sons próprios e volumes separados |
+| 16 | As teclas não se podem mudar e falta o brilho da imagem | S3 | Definições revistas | Mudar teclas, brilho |
+
+### 6. Aspeto
+
+| # | O quê | Gravidade |
+|---|---|---|
+| 17 | Mota de motocross realista | S4 |
+| 18 | Cabine do camião, tapete e bomba | S4 |
+| 19 | Mapa final (só quando for pedido) | S4 |
+
+### 7. Para outros jogarem e ajudarem
+
+| # | O quê | Gravidade | O que fazer |
+|---|---|---|---|
+| 20 | Nunca se fez uma versão instalável | S2 | Empacotar e abrir num computador limpo |
+| 21 | O guia de montagem não foi testado do zero | S3 | Seguir o guia numa pasta nova |
+| 22 | Os testes não correm sozinhos quando alguém envia código | S3 | Testes automáticos no GitHub |
+| 23 | Rede local | - | No fim, como combinado |
+
+## Skills usadas em cada ponto (regra desde 29/12)
+
+O desenvolvimento segue esta lista por ordem, com as skills de `.claude/skills`. Cada ponto passa por quatro passos: descrever o problema (`bug-report` ou `quick-design`), fazer, rever (`game-code-review`) e provar (`regression-suite`, `smoke-check`, `test-evidence-review`). O que não foi medido escreve-se como "não avaliado".
+
+Todos os agentes, novos ou já existentes, podem usar qualquer uma destas skills. Quem os chama indica as que servem à tarefa.
+
+| Pontos | Skills |
+|---|---|
+| 1 a 4, segurança do jogo | `soak-test`, `smoke-check`, `bug-report`, `save-systems`, `performance-optimization` |
+| 5 a 8, física e fluidez | `physics-tuning`, `perf-profile`, `regression-suite`, `test-flakiness` |
+| 9 e 10, personagem | `art-bible`, `asset-spec`, `asset-audit` |
+| 11, água | `quick-design`, `architecture-decision`, `shader-programming`, `unreal-niagara` |
+| 12 a 16, perceber o jogo | `ux-design`, `ux-review`, `balance-check`, `audio-design`, `input-systems`, `localize` |
+| 17 a 19, aspeto | `asset-spec`, `asset-audit`, `level-design` |
+| 20 a 23, lançamento | `unreal-packaging`, `release-checklist`, `onboard`, `test-setup`, `security-audit` |
+| No fim de cada grupo | `bug-triage`, `tech-debt`, `scope-check`, `write-changelog` |
+
+As restantes (conceito novo, combate, história, eventos, gestão de equipas) ficam para quando houver um ponto que as peça.
+## O que está bem
+
+- Sem falhas hoje: terreno a rolar, passagens, solos, zonas, física, personagem, processamento e volume.
+- Jogo guardado com verificação de estragos, escrita segura e cópia anterior.
+- 200 ficheiros e 46 mil linhas sem notas de trabalho esquecidas; 22 ficheiros acima de 500 linhas, nenhum urgente.
+- Textos sem frases presas no código, em quatro línguas. Há comando de consola e tamanho da interface ajustável.
+
+## O que não foi avaliado
+
+- Fluidez medida hoje: não se correu o jogo, para não ocupar o computador.
+- `test_terrain` e `test_vehicle` não foram repetidos hoje; passaram a 28/12.
+- Segurança em rede: ainda não há rede.

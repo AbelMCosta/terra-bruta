@@ -5,6 +5,8 @@
 #include "Game/TerraGrade.h"
 #include "Game/TerraSoil.h"
 #include "HAL/PlatformMisc.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "TerraWorldSubsystem.h"
 #include "Vehicles/TerraVehicleActor.h"
 
@@ -178,6 +180,20 @@ void UTerraGameSubsystem::TickSmoke(float Dt)
         if (Balance != Money0) { Finish(TEXT("money differs after load")); return; }
         if (NumMachines() != Fleet0) { Finish(TEXT("machine count differs after load")); return; }
         if (FMath::Abs(T.TotalMass() - Mass0) > 100.0) { Finish(TEXT("terrain differs after load")); return; }
+        // A damaged file opens the copy before it; a file of a later version is refused and changes nothing.
+        const FString Path = FPaths::ProjectSavedDir() / TEXT("SaveGames") / FString::Printf(TEXT("terra_%d.tbs"), Slot);
+        TArray<uint8> File;
+        if (!SaveGame(Slot) || !FFileHelper::LoadFileToArray(File, *Path) || File.Num() < 16) { Finish(TEXT("second save failed")); return; }
+        TArray<uint8> Half = File;
+        Half.SetNum(File.Num() / 2);
+        Balance += 1234;
+        if (!FFileHelper::SaveArrayToFile(Half, *Path) || !LoadGame(Slot) || Balance != Money0) { Finish(TEXT("a damaged save did not open its copy")); return; }
+        TArray<uint8> Later = File;
+        Later[4] = 99;   // the version follows the four bytes of the mark
+        Balance += 1234;
+        const bool bRefused = FFileHelper::SaveArrayToFile(Later, *Path) && FFileHelper::SaveArrayToFile(Later, *(Path + TEXT(".bak"))) && !LoadGame(Slot) && Balance == Money0 + 1234;
+        Balance = Money0;
+        if (!bRefused) { Finish(TEXT("a save of a later version was not refused")); return; }
         Finish(FString());
     }
 }

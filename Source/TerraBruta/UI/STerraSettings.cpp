@@ -50,6 +50,11 @@ void STerraSettings::ReadCurrent()
     Draft.Sensitivity = Prefs.LookSensitivity;
     Draft.bInvert = Prefs.bInvertY;
     Draft.Volume = Prefs.Volume;
+    Draft.MachineVolume = Prefs.MachineVolume;
+    Draft.SoilVolume = Prefs.SoilVolume;
+    Draft.WorldVolume = Prefs.WorldVolume;
+    Draft.MenuVolume = Prefs.MenuVolume;
+    Draft.Brightness = Prefs.Brightness;
     Draft.HudScale = Prefs.HudScale;
     Draft.bImperial = Prefs.bImperial;
     Draft.Language = TerraLanguage::Current();
@@ -80,6 +85,11 @@ void STerraSettings::Apply()
     Prefs->LookSensitivity = Draft.Sensitivity;
     Prefs->bInvertY = Draft.bInvert;
     Prefs->Volume = Draft.Volume;
+    Prefs->MachineVolume = Draft.MachineVolume;
+    Prefs->SoilVolume = Draft.SoilVolume;
+    Prefs->WorldVolume = Draft.WorldVolume;
+    Prefs->MenuVolume = Draft.MenuVolume;
+    Prefs->Brightness = Draft.Brightness;
     Prefs->HudScale = Draft.HudScale;
     Prefs->bImperial = Draft.bImperial;
     Prefs->SaveConfig();
@@ -181,6 +191,15 @@ void STerraSettings::Construct(const FArguments& InArgs, ATerraHUD* InHud)
     AddSlider(List, LOCTEXT("Fov", "Campo de visão"), 70.f, 110.f, 1.f, &FDraft::Fov,
         [](float V) { return FText::Format(LOCTEXT("Deg", "{0}°"), FMath::RoundToInt(V)); });
 
+    AddSlider(List, LOCTEXT("Brightness", "Brilho da imagem"), 0.5f, 1.5f, 0.05f, &FDraft::Brightness, [](float V) { return Pct(V); });
+
+    Section(LOCTEXT("Sound", "Som"));
+    AddSlider(List, LOCTEXT("Volume", "Volume"), 0.f, 1.f, 0.05f, &FDraft::Volume, [](float V) { return Pct(V); });
+    AddSlider(List, LOCTEXT("VolumeMachines", "Máquinas"), 0.f, 1.f, 0.05f, &FDraft::MachineVolume, [](float V) { return Pct(V); });
+    AddSlider(List, LOCTEXT("VolumeSoil", "Terra e passos"), 0.f, 1.f, 0.05f, &FDraft::SoilVolume, [](float V) { return Pct(V); });
+    AddSlider(List, LOCTEXT("VolumeWorld", "Água, vento e chuva"), 0.f, 1.f, 0.05f, &FDraft::WorldVolume, [](float V) { return Pct(V); });
+    AddSlider(List, LOCTEXT("VolumeMenus", "Menus"), 0.f, 1.f, 0.05f, &FDraft::MenuVolume, [](float V) { return Pct(V); });
+
     Section(LOCTEXT("Controls", "Controlos"));
     AddSlider(List, LOCTEXT("Sens", "Sensibilidade"), 0.2f, 3.f, 0.1f, &FDraft::Sensitivity, [](float V) { return Pct(V); });
     AddChoice(List, LOCTEXT("Invert", "Inverter eixo vertical"), 2,
@@ -193,7 +212,6 @@ void STerraSettings::Construct(const FArguments& InArgs, ATerraHUD* InHud)
         [this]() { return Draft.Language; },
         [this](int32 V) { Draft.Language = V; },
         [this]() { return FText::AsCultureInvariant(FString(TerraLanguage::All()[Draft.Language].Name)); });
-    AddSlider(List, LOCTEXT("Volume", "Volume"), 0.f, 1.f, 0.05f, &FDraft::Volume, [](float V) { return Pct(V); });
     AddSlider(List, LOCTEXT("HudScale", "Tamanho da interface"), 0.7f, 1.4f, 0.05f, &FDraft::HudScale, [](float V) { return Pct(V); });
     AddChoice(List, LOCTEXT("Units", "Unidades"), 2,
         [this]() { return Draft.bImperial ? 1 : 0; },

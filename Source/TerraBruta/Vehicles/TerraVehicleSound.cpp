@@ -1,6 +1,6 @@
 ﻿#include "Vehicles/TerraVehicleSound.h"
 
-#include "Sound/SoundWaveProcedural.h"
+#include "Audio/TerraLiveWave.h"
 
 namespace TerraSynth
 {
@@ -14,21 +14,10 @@ void UTerraVehicleSound::Setup(ETerraVehicle Type)
     Synth->Cylinders = bBike ? 1.f : (Type == ETerraVehicle::Compactor ? 4.f : 6.f);
     Synth->Bright = bBike ? 0.38f : 0.11f;
     Synth->LinkPitch = Type == ETerraVehicle::Dozer ? 0.203f : (Type == ETerraVehicle::Excavator ? 0.19f : 0.f);
-    Wave = NewObject<USoundWaveProcedural>(this);
-    Wave->SetSampleRate(TerraSynth::Rate);
-    Wave->NumChannels = 1;
-    Wave->Duration = INDEFINITELY_LOOPING_DURATION;
-    Wave->SoundGroup = SOUNDGROUP_Effects;
-    Wave->bLooping = false;
-    // Called on the audio thread when the queue runs dry. The lambda shares the synth, so it outlives this object.
-    Wave->OnSoundWaveProceduralUnderflow.BindLambda([Shared = Synth](USoundWaveProcedural* W, int32 Needed)
-    {
-        const int32 N = FMath::Clamp(Needed, 256, 4096);
-        TArray<int16, TInlineAllocator<4096>> Buffer;
-        Buffer.SetNumUninitialized(N);
-        Shared->Render(Buffer.GetData(), N);
-        W->QueueAudio(reinterpret_cast<const uint8*>(Buffer.GetData()), N * int32(sizeof(int16)));
-    });
+    UTerraLiveWave* Live = NewObject<UTerraLiveWave>(this);
+    // The wave shares the synth, so it outlives this object.
+    Live->Setup(TerraSynth::Rate, 1, [Shared = Synth](int16* Out, int32 Samples) { Shared->Render(Out, Samples); });
+    Wave = Live;
 }
 void UTerraVehicleSound::Update(float InRpm, float InLoad, float InHyd, float InSpeed, float InDig, float InHit, float InSoft, float InVolume)
 {
@@ -101,8 +90,8 @@ void FTerraSynth::Render(int16* Out, int32 NumSamples)
                 const float Weight = Chance();
                 L.Env = (0.25f + 0.75f * Weight * Weight) * (0.35f + 0.65f * Pace) * (1.f - 0.8f * Soft);
                 L.Fall = (22.f + 40.f * Chance()) * Dt;
-                // Middle of the noise band: 170 to 750 Hz, lower on soft ground; damped so much that no pitch is left.
-                L.Cut = 2.f * UE_PI * (170.f + 580.f * Chance() * (1.f - 0.65f * Soft)) * Dt;
+                // Middle of the noise band: 130 to 470 Hz, lower on soft ground; damped so much that no pitch is left.
+                L.Cut = 2.f * UE_PI * (130.f + 340.f * Chance() * (1.f - 0.65f * Soft)) * Dt;
                 L.Damp = 0.95f + 0.5f * Chance();
                 SqueakGoal = 0.35f + 0.65f * Chance();
             }
@@ -118,16 +107,17 @@ void FTerraSynth::Render(int16* Out, int32 NumSamples)
             Roll += (Noise - Roll) * 0.020f;    // below about 140 Hz
             Roll2 += (Roll - Roll2) * 0.0035f;  // above about 25 Hz
             Squeak += (SqueakGoal - Squeak) * 0.0004f;
-            Mix += 0.55f * Steel + (Roll - Roll2) * Squeak * Pace * (0.9f - 0.3f * Soft);
-        }        // Soil grinding on the edge, and blows on the body.
+            Mix += 0.36f * Steel + (Roll - Roll2) * Squeak * Pace * (0.9f - 0.3f * Soft);
+        }
+        // What the frame carries of the work at the edge (the soil itself: Audio/TerraSoundscape), and blows on the body.
         DigLow += (Noise - DigLow) * 0.045f;
-        Mix += Dig * DigLow * 0.9f;
+        Mix += Dig * DigLow * 0.3f;
         HitEnv *= 1.f - 9.f * Dt;
         HitPhase = FMath::Frac(HitPhase + 74.f * Dt);
         Mix += HitEnv * (0.55f * FMath::Sin(2.f * UE_PI * HitPhase) + 0.35f * NoiseLow);
 
-        const float V = Mix * Gain * Vol * 1.25f;
-        Out[I] = int16(FMath::Clamp(V / (1.f + FMath::Abs(V) * 0.6f), -1.f, 1.f) * 32000.f); // soft limit
+        const float V = Mix * Gain * 1.25f;
+        Out[I] = int16(0.5f * V / FMath::Sqrt(1.f + V * V) * Vol * 32767.f); // soft limit at half of the range: the other half is for everything else
     }
     Level.store(Gain, std::memory_order_relaxed);
 }

@@ -104,6 +104,14 @@
       "Work": "De trabalho",
       "WorkGloves": "De trabalho"
     },
+    "TerraFirstSteps": {
+      "Done": "Já sabes o essencial. As missões mostram sempre o que falta.",
+      "Enter": "Aproxima-te do buldózer e entra com F.",
+      "Level": "Carrega em T: a lâmina segura a altura\nsozinha e o chão fica direito.",
+      "Mission": "Abre as missões com J e começa a primeira.",
+      "Push": "Baixa a lâmina com a seta para baixo\ne avança com W para empurrar terra.",
+      "Stake": "Sai com F, compra uma estaca na loja (B) e\ncoloca-a. As estacas marcam a altura da estrada."
+    },
     "TerraGameHud": {
       "AutoLevel": "Nivelamento [T]",
       "Blade": "Força na lâmina",
@@ -112,9 +120,11 @@
       "EngineOff": "MOTOR PARADO",
       "Enter": "[F]  /  Y (comando): entrar em {0}",
       "Fill": "ATERRAR",
+      "FirstSteps": "Primeiros passos {0} / {1}",
       "Fuel": "Combustível ",
       "Grade": "COTA",
       "Ground": "SOLO",
+      "HideGuide": "N: esconder",
       "Hydraulic": "Pressão hidráulica",
       "Load": "Carga",
       "LowFuel": "COMBUSTÍVEL BAIXO",
@@ -234,7 +244,7 @@
       "WetGround": "Argila molhada"
     },
     "TerraMenu": {
-      "Auto": "Gravação automática / rápida",
+      "Autosave": "Gravação automática",
       "Back": "Voltar",
       "Character": "Personagem",
       "ConfirmLoad": "Carregar este jogo? O progresso não guardado perde-se.",
@@ -250,6 +260,7 @@
       "New": "Novo jogo",
       "Overwrite": "Substituir o jogo guardado nesta ranhura?",
       "Paused": "PAUSA",
+      "Quick": "Gravação rápida (F5)",
       "Quit": "Sair do jogo",
       "Save": "Guardar jogo",
       "SaveTitle": "GUARDAR JOGO",
@@ -285,7 +296,7 @@
       "HaulUneven": "Piso desigual nos 5 m de largura: {0} m",
       "HaulWet": "Com água: {0} m",
       "Hook": "Aproxima-te e prende a corrente (G).",
-      "JumpD": "Salta do precipício com o camião articulado: 8 m e 0,7 s no ar.",
+      "JumpD": "Salta do precipício com o camião articulado: 8 m e 0,7 s no ar. O camião é emprestado.",
       "JumpT": "Salto do precipício",
       "Jumped": "Salto: {0} m, {1} s no ar.",
       "Lap": "Volta: {0} s · Melhor: {1} s",
@@ -301,18 +312,23 @@
       "Started": "Missão iniciada: {0}",
       "ToStart": "Passa na primeira estaca para começar.",
       "Towing": "Rebocada {0} / 15 m, até terra firme.",
-      "TrackReady": "Pista pronta! Vai de mota até à partida."
+      "TrackReady": "Pista pronta! Vai de mota até à partida.",
+      "TruckBack": "O camião emprestado foi devolvido.",
+      "TruckLent": "Camião emprestado para a missão: está no estaleiro, segue a marca."
     },
     "TerraSave": {
       "LoadFail": "Não há jogo guardado válido nesse espaço.",
+      "LoadNewer": "Este jogo guardado é de uma versão mais recente. Atualiza o jogo para o abrir.",
       "LoadOld": "Este jogo guardado é de uma versão anterior do mapa e não pode ser aberto. Comece um jogo novo.",
       "Loaded": "Jogo carregado.",
+      "LoadedCopy": "O último jogo guardado não abriu. Foi carregada a cópia anterior.",
       "SaveFail": "Não foi possível guardar o jogo."
     },
     "TerraSettings": {
       "Apply": "Aplicar e guardar",
       "Back": "Voltar",
       "Borderless": "Sem margens",
+      "Brightness": "Brilho da imagem",
       "Cine": "Cinema",
       "Controls": "Controlos",
       "Deg": "{0}°",
@@ -337,11 +353,16 @@
       "ResScale": "Escala de resolução",
       "Resolution": "Resolução",
       "Sens": "Sensibilidade",
+      "Sound": "Som",
       "Title": "DEFINIÇÕES",
       "Units": "Unidades",
       "VSync": "Sincronização vertical",
       "Video": "Imagem",
       "Volume": "Volume",
+      "VolumeMachines": "Máquinas",
+      "VolumeMenus": "Menus",
+      "VolumeSoil": "Terra e passos",
+      "VolumeWorld": "Água, vento e chuva",
       "Window": "Modo de janela",
       "Windowed": "Janela"
     },

@@ -149,6 +149,9 @@ UInstancedStaticMeshComponent* ATerraTerrainActor::NewInstances(const FString& N
     M->SetMobility(EComponentMobility::Movable);
     M->SetStaticMesh(Mesh);
     M->SetNumCustomDataFloats(kPieceFloats);
+    // Too small and too restless for the indirect light: every move would have it captured again.
+    M->bAffectDynamicIndirectLighting = false;
+    M->bAffectDistanceFieldLighting = false;
     M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     M->SetCanEverAffectNavigation(false);
     M->SetCastShadow(bShadow);

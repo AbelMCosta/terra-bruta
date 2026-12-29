@@ -249,6 +249,9 @@ void UTerraGrains::Start()
         M->SetStaticMesh(Shapes[K]);
         M->SetNumCustomDataFloats(4);
         M->SetHasPerInstancePrevTransforms(true);
+        // Too small and too restless for the indirect light: every move would have it captured again.
+        M->bAffectDynamicIndirectLighting = false;
+        M->bAffectDistanceFieldLighting = false;
         M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         M->SetCanEverAffectNavigation(false);
         if (K == Shade) { M->SetRenderInMainPass(false); M->SetRenderInDepthPass(false); }

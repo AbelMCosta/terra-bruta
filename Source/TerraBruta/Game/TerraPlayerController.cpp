@@ -45,6 +45,7 @@ void ATerraPlayerController::SetupInputComponent()
     Input->BindAction(Add(MenuKeys, { EKeys::G }, false), ETriggerEvent::Started, this, &TC::OnTowKey);
     Input->BindAction(Add(MenuKeys, { EKeys::R }, false), ETriggerEvent::Started, this, &TC::OnRefuelKey);
     Input->BindAction(Add(MenuKeys, { EKeys::F5 }, false), ETriggerEvent::Started, this, &TC::OnQuickSave);
+    Input->BindAction(Add(MenuKeys, { EKeys::N }, false), ETriggerEvent::Started, this, &TC::OnHideGuide);
     Input->BindAction(Add(MenuKeys, { EKeys::F9 }, false), ETriggerEvent::Started, this, &TC::OnQuickLoad);
     Input->BindAction(Add(MenuKeys, { EKeys::Delete }, false), ETriggerEvent::Started, this, &TC::OnRemoveKey);
 
@@ -180,6 +181,7 @@ void ATerraPlayerController::OnRefuelKey()
 }
 
 void ATerraPlayerController::OnQuickSave() { if (Game()) { if (Game()->SaveGame(0)) { Game()->Notify(NSLOCTEXT("TerraInput", "Saved", "Jogo guardado.")); } } }
+void ATerraPlayerController::OnHideGuide() { if (Game()) { Game()->EndFirstSteps(); } }
 void ATerraPlayerController::OnQuickLoad() { if (Game()) { Game()->LoadGame(0); } }
 
 void ATerraPlayerController::OnRemoveKey()

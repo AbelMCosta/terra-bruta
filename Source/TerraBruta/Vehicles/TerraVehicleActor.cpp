@@ -813,7 +813,7 @@ void ATerraVehicleActor::UpdateSound(float Dt)
     const terra::TerrainSample Under = GetWorld()->GetSubsystem<UTerraWorldSubsystem>()->Terrain().Sample(Here.x, Here.y);
     const float Soft = FMath::Clamp(1.f - Under.compaction + 0.5f * Under.moisture, 0.f, 1.f);
     const bool bOn = T.engineRunning && Driver() != nullptr;
-    Sound->Update(bOn ? T.rpm : 0.f, T.engineLoad, T.hydraulicPressure, T.speed, FMath::Clamp(T.bladeForce / 120000.f, 0.f, 1.f), Impact, Soft, UTerraUiSettings::Get().Volume);
+    Sound->Update(bOn ? T.rpm : 0.f, T.engineLoad, T.hydraulicPressure, T.speed, FMath::Clamp(T.bladeForce / 120000.f, 0.f, 1.f), Impact, Soft, FMath::Square(UTerraUiSettings::Get().MachineVolume));
     Impact = FMath::Max(0.f, Impact - Dt * 6.f);
     if (bOn && !Audio->IsPlaying()) { Audio->Play(); }
     if (!bOn && Audio->IsPlaying() && Sound->IsSilent()) { Audio->Stop(); }

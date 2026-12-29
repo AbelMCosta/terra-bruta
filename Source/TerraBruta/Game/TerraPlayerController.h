@@ -33,6 +33,7 @@ private:
     void OnRefuelKey();
     void OnQuickSave();
     void OnQuickLoad();
+    void OnHideGuide();
     void OnRemoveKey();
     void OnConfirm();
     void OnCancel();

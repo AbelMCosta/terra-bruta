@@ -4,6 +4,8 @@ O que apareceu ao jogar a build da meia-noite. Prioridade geral: a física da es
 
 **Decisão de quem joga (28/12):** o terreno do jogo completo comporta-se melhor do que o da área de teste volumétrica. A base é o terreno do jogo; o volumétrico fica guardado e parado.
 
+**Ordem de trabalho em vigor: docs/REVISAO.md (29/12).**
+
 ## Encontrado ao jogar
 
 - [ ] **Câmara só roda com um botão do rato carregado depois de "Novo jogo".** Causa: o modo de rato do menu fica ativo quando o nível recarrega. Correção escrita em `TerraPlayerController.cpp` (BeginPlay), por compilar e testar. Entretanto: Esc e voltar ao jogo.

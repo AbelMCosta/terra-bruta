@@ -40,8 +40,8 @@
       "BikeT": "Motocross track",
       "BikeD": "Shape a track in the marked area, mark it with 5 or more stakes and ride one lap on the bike.",
       "JumpT": "Cliff jump",
-      "JumpD": "Jump off the cliff with the articulated truck: 8 m and 0.7 s in the air.",
-      "RollerBack": "The borrowed roller has been returned.",
+      "JumpD": "Jump off the cliff with the articulated truck: 8 m and 0.7 s in the air. The truck is on loan.",
+      "TruckLent": "Truck on loan for the mission: it is at the depot, follow the marker.", "TruckBack": "The borrowed truck has been returned.", "RollerBack": "The borrowed roller has been returned.",
       "RollerLent": "Roller lent for the mission: it is at the depot, follow the marker.",
       "RescueT": "Mud rescue",
       "RescueD": "A wheel loader is stuck and out of fuel. Attach the chain (G) and tow it to firm ground.",
@@ -71,7 +71,7 @@
     "TerraInput": { "Saved": "Game saved." },
     "TerraSave": {
       "SaveFail": "The game could not be saved.",
-      "LoadOld": "This saved game is from an earlier version of the map and cannot be opened. Please start a new game.",
+      "LoadNewer": "This saved game is from a newer version. Update the game to open it.", "LoadedCopy": "The last saved game did not open. The copy before it was loaded.", "LoadOld": "This saved game is from an earlier version of the map and cannot be opened. Please start a new game.",
       "LoadFail": "There is no valid saved game in that slot.",
       "Loaded": "Game loaded."
     },
@@ -89,7 +89,16 @@
       "Gloves": "Gloves", "WorkGloves": "Work", "LeatherGloves": "Leather",
       "Random": "Random", "Reset": "Reset", "Cancel": "Cancel", "Apply": "Apply", "Title": "CHARACTER"
     },
+    "TerraFirstSteps": {
+      "Enter": "Walk up to the bulldozer and get in with F.",
+      "Push": "Lower the blade with the down arrow\nand drive with W to push soil.",
+      "Level": "Press T: the blade holds its height\nby itself and leaves the ground even.",
+      "Stake": "Get out with F, buy a stake in the shop (B) and\nplace it. Stakes set the height of the road.",
+      "Mission": "Open the missions with J and start the first one.",
+      "Done": "You know the basics. Missions always show what is left to do."
+    },
     "TerraGameHud": {
+      "FirstSteps": "First steps {0} / {1}", "HideGuide": "N: hide",
       "AutoLevel": "Levelling [T]",
       "Placing": "Placing equipment: rotate, adjust and confirm",
       "Enter": "[F]  /  Y (gamepad): get into {0}",
@@ -112,7 +121,7 @@
       "Title": "MAP"
     },
     "TerraMenu": {
-      "Paused": "PAUSED", "SaveTitle": "SAVE GAME", "LoadTitle": "LOAD GAME", "Auto": "Automatic / quick save", "Slot": "Slot {0}", "SlotLine": "{0}: {1}",
+      "Paused": "PAUSED", "SaveTitle": "SAVE GAME", "LoadTitle": "LOAD GAME", "Quick": "Quick save (F5)", "Autosave": "Autosave", "Slot": "Slot {0}", "SlotLine": "{0}: {1}",
       "Used": "in use", "Empty": "empty", "Saved": "Game saved.", "Overwrite": "Replace the game saved in this slot?",
       "ConfirmLoad": "Load this game? Unsaved progress will be lost.", "Back": "Back", "GameName": "TERRA BRUTA", "Continue": "Continue", "New": "New game",
       "ConfirmNew": "Start a new game? Unsaved progress will be lost.", "Save": "Save game", "Load": "Load game", "Character": "Character", "Settings": "Settings",
@@ -120,6 +129,7 @@
       "Language": "Language", "LanguageHint": "You can change it later in the settings."
     },
     "TerraSettings": {
+      "Brightness": "Image brightness", "Sound": "Sound", "VolumeMachines": "Machines", "VolumeSoil": "Soil and footsteps", "VolumeWorld": "Water, wind and rain", "VolumeMenus": "Menus",
       "On": "On", "Off": "Off", "Pct": "{0}%", "Video": "Video", "Quality": "Quality", "Low": "Low", "Medium": "Medium", "High": "High", "Epic": "Epic", "Cine": "Cinematic",
       "ResScale": "Resolution scale", "Window": "Window mode", "Full": "Fullscreen", "Borderless": "Borderless", "Windowed": "Windowed", "Resolution": "Resolution",
       "VSync": "Vertical sync", "Limit": "Frame rate limit", "NoLimit": "Unlimited", "Fov": "Field of view", "Deg": "{0}°",

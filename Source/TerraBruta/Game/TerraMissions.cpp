@@ -50,7 +50,7 @@ void UTerraGameSubsystem::BuildMissions()
     Add(TEXT("Drain"), LOCTEXT("DrainT", "Drenar o pântano"), LOCTEXT("DrainD", "Retira a água do pântano com bombas ou valas."), 12000);
     Add(TEXT("Crush"), LOCTEXT("CrushT", "Brita para a estrada"), LOCTEXT("CrushD", "Passa 8 m³ de rocha pela britadeira e cobre com brita 30 m de um traçado de estacas."), 14000);
     Add(TEXT("Bike"), LOCTEXT("BikeT", "Pista de motocross"), LOCTEXT("BikeD", "Molda uma pista na zona assinalada, marca-a com 5 ou mais estacas e faz uma volta de mota."), 9000);
-    Add(TEXT("Jump"), LOCTEXT("JumpT", "Salto do precipício"), LOCTEXT("JumpD", "Salta do precipício com o camião articulado: 8 m e 0,7 s no ar."), 7000);
+    Add(TEXT("Jump"), LOCTEXT("JumpT", "Salto do precipício"), LOCTEXT("JumpD", "Salta do precipício com o camião articulado: 8 m e 0,7 s no ar. O camião é emprestado."), 7000);
     Add(TEXT("Rescue"), LOCTEXT("RescueT", "Resgate no lodo"), LOCTEXT("RescueD", "Há uma pá carregadora atolada e sem combustível. Prende a corrente (G) e reboca-a para terra firme."), 10000);
     check(MissionList.Num() == Num);
 }
@@ -148,31 +148,31 @@ bool UTerraGameSubsystem::StartMission(FName Id)
     return true;
 }
 
-void UTerraGameSubsystem::LendRoller(bool bRoadActive)
+// A machine that a mission needs and the player does not own: on loan while the mission runs.
+void UTerraGameSubsystem::Lend(ETerraVehicle Type, bool bActive, const FText& Arrived, const FText& Returned)
 {
     ATerraVehicleActor* Lent = nullptr;
     bool bOwns = false;
     for (const TWeakObjectPtr<ATerraVehicleActor>& V : World()->Vehicles())
     {
-        if (!V.IsValid() || V->VehicleType != ETerraVehicle::Compactor) { continue; }
+        if (!V.IsValid() || V->VehicleType != Type) { continue; }
         if (MissionVehicles.Contains(V)) { Lent = V.Get(); } else { bOwns = true; }
     }
-    if (bRoadActive && !Lent && !bOwns)
+    if (bActive && !Lent && !bOwns)
     {
-        ATerraVehicleActor* V = DeliverVehicle(ETerraVehicle::Compactor);
+        ATerraVehicleActor* V = DeliverVehicle(Type);
         if (!V || !V->Core()) { return; }
         V->Core()->SetFuel(1.f);
         MissionVehicles.Add(V);
         Delivered = V;
-        Notify(LOCTEXT("RollerLent", "Cilindro emprestado para a missão: está no estaleiro, segue a marca."));
+        Notify(Arrived);
     }
-    else if (!bRoadActive && Lent && !Lent->Driver())
+    else if (!bActive && Lent && !Lent->Driver())
     {
         DestroyVehicle(Lent);
-        Notify(LOCTEXT("RollerBack", "O cilindro emprestado foi devolvido."));
+        Notify(Returned);
     }
 }
-
 void UTerraGameSubsystem::CompleteMission(int32 Index)
 {
     FTerraMission& M = MissionList[Index];
@@ -259,7 +259,9 @@ void UTerraGameSubsystem::TickMissions(float Dt)
     ATerraVehicleActor* Driven = PC ? Cast<ATerraVehicleActor>(PC->GetPawn()) : nullptr;
     const terra::ITerrain& T = World()->Terrain();
 
-    LendRoller(MissionList.IsValidIndex(Haul) && MissionList[Haul].State == ETerraMissionState::Active);
+    const auto Active = [this](int32 I) { return MissionList.IsValidIndex(I) && MissionList[I].State == ETerraMissionState::Active; };
+    Lend(ETerraVehicle::Compactor, Active(Haul), LOCTEXT("RollerLent", "Cilindro emprestado para a missão: está no estaleiro, segue a marca."), LOCTEXT("RollerBack", "O cilindro emprestado foi devolvido."));
+    Lend(ETerraVehicle::ArticulatedTruck, Active(Jump), LOCTEXT("TruckLent", "Camião emprestado para a missão: está no estaleiro, segue a marca."), LOCTEXT("TruckBack", "O camião emprestado foi devolvido."));
     for (int32 I = 0; I < MissionList.Num(); ++I)
     {
         FTerraMission& M = MissionList[I];

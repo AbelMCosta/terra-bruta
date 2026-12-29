@@ -3,6 +3,8 @@
 #include "TerraHUD.h"
 #include "TerraTheme.h"
 
+#include "Audio/TerraSoundscape.h"
+
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
@@ -42,6 +44,7 @@ void STerraButton::Construct(const FArguments& InArgs)
             .VAlign(VAlign_Center)
             .OnClicked_Lambda([this]()
             {
+                TerraSound::PlayClick();
                 OnPressed.ExecuteIfBound();
                 return FReply::Handled();
             })
@@ -104,6 +107,7 @@ int32 STerraValueRow::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, cons
 
 void STerraValueRow::Nudge(int32 Direction)
 {
+    TerraSound::PlayClick();
     if (NumChoices > 0)
     {
         const int32 Index = FMath::RoundToInt(Value.Get(0.f));

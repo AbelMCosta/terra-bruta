@@ -40,8 +40,8 @@
       "BikeT": "Piste de motocross",
       "BikeD": "Façonne une piste dans la zone indiquée, marque-la avec au moins 5 piquets et fais un tour à moto.",
       "JumpT": "Saut de la falaise",
-      "JumpD": "Saute de la falaise avec le camion articulé : 8 m et 0,7 s en l'air.",
-      "RollerBack": "Le rouleau prêté a été rendu.",
+      "JumpD": "Saute de la falaise avec le camion articulé : 8 m et 0,7 s en l'air. Le camion est prêté.",
+      "TruckLent": "Camion prêté pour la mission : il est au dépôt, suis le repère.", "TruckBack": "Le camion prêté a été rendu.", "RollerBack": "Le rouleau prêté a été rendu.",
       "RollerLent": "Rouleau prêté pour la mission : il est au dépôt, suis le repère.",
       "RescueT": "Sauvetage dans la boue",
       "RescueD": "Une chargeuse est embourbée et en panne sèche. Attache la chaîne (G) et remorque-la jusqu'à la terre ferme.",
@@ -71,7 +71,7 @@
     "TerraInput": { "Saved": "Partie sauvegardée." },
     "TerraSave": {
       "SaveFail": "Impossible de sauvegarder la partie.",
-      "LoadOld": "Cette sauvegarde vient d'une version antérieure de la carte et ne peut pas être ouverte. Commencez une nouvelle partie.",
+      "LoadNewer": "Cette sauvegarde vient d'une version plus récente. Mettez le jeu à jour pour l'ouvrir.", "LoadedCopy": "La dernière sauvegarde ne s'est pas ouverte. La copie précédente a été chargée.", "LoadOld": "Cette sauvegarde vient d'une version antérieure de la carte et ne peut pas être ouverte. Commencez une nouvelle partie.",
       "LoadFail": "Aucune sauvegarde valide dans cet emplacement.",
       "Loaded": "Partie chargée."
     },
@@ -89,7 +89,16 @@
       "Gloves": "Gants", "WorkGloves": "De travail", "LeatherGloves": "En cuir",
       "Random": "Aléatoire", "Reset": "Rétablir", "Cancel": "Annuler", "Apply": "Appliquer", "Title": "PERSONNAGE"
     },
+    "TerraFirstSteps": {
+      "Enter": "Approche-toi du bulldozer et monte avec F.",
+      "Push": "Baisse la lame avec la flèche du bas\net avance avec W pour pousser la terre.",
+      "Level": "Appuie sur T : la lame garde sa hauteur\nseule et le sol devient plat.",
+      "Stake": "Descends avec F, achète un piquet au magasin (B)\net pose-le. Les piquets fixent la hauteur de la route.",
+      "Mission": "Ouvre les missions avec J et lance la première.",
+      "Done": "Tu connais l'essentiel. Les missions montrent toujours ce qui reste à faire."
+    },
     "TerraGameHud": {
+      "FirstSteps": "Premiers pas {0} / {1}", "HideGuide": "N : masquer",
       "AutoLevel": "Nivellement [T]",
       "Placing": "Placement de l'équipement : tourne, ajuste et confirme",
       "Enter": "[F]  /  Y (manette) : monter dans {0}",
@@ -112,7 +121,7 @@
       "Title": "CARTE"
     },
     "TerraMenu": {
-      "Paused": "PAUSE", "SaveTitle": "SAUVEGARDER", "LoadTitle": "CHARGER UNE PARTIE", "Auto": "Sauvegarde automatique / rapide", "Slot": "Emplacement {0}", "SlotLine": "{0} : {1}",
+      "Paused": "PAUSE", "SaveTitle": "SAUVEGARDER", "LoadTitle": "CHARGER UNE PARTIE", "Quick": "Sauvegarde rapide (F5)", "Autosave": "Sauvegarde automatique", "Slot": "Emplacement {0}", "SlotLine": "{0} : {1}",
       "Used": "occupé", "Empty": "vide", "Saved": "Partie sauvegardée.", "Overwrite": "Remplacer la partie sauvegardée dans cet emplacement ?",
       "ConfirmLoad": "Charger cette partie ? La progression non sauvegardée sera perdue.", "Back": "Retour", "GameName": "TERRA BRUTA", "Continue": "Continuer", "New": "Nouvelle partie",
       "ConfirmNew": "Commencer une nouvelle partie ? La progression non sauvegardée sera perdue.", "Save": "Sauvegarder", "Load": "Charger une partie", "Character": "Personnage", "Settings": "Paramètres",
@@ -120,6 +129,7 @@
       "Language": "Langue (Language)", "LanguageHint": "Tu pourras la changer plus tard dans les paramètres."
     },
     "TerraSettings": {
+      "Brightness": "Luminosité de l'image", "Sound": "Son", "VolumeMachines": "Machines", "VolumeSoil": "Terre et pas", "VolumeWorld": "Eau, vent et pluie", "VolumeMenus": "Menus",
       "On": "Activé", "Off": "Désactivé", "Pct": "{0} %", "Video": "Image", "Quality": "Qualité", "Low": "Basse", "Medium": "Moyenne", "High": "Haute", "Epic": "Épique", "Cine": "Cinéma",
       "ResScale": "Échelle de résolution", "Window": "Mode d'affichage", "Full": "Plein écran", "Borderless": "Sans bordure", "Windowed": "Fenêtré", "Resolution": "Résolution",
       "VSync": "Synchronisation verticale", "Limit": "Limite d'images/s", "NoLimit": "Sans limite", "Fov": "Champ de vision", "Deg": "{0}°",

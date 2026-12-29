@@ -72,6 +72,8 @@ ATerraEnvironment::ATerraEnvironment()
     Drops->SetUsingAbsoluteRotation(true);
     Drops->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Drops->SetCastShadow(false);
+    Drops->bAffectDynamicIndirectLighting = false;
+    Drops->bAffectDistanceFieldLighting = false;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeAsset(TEXT("/Engine/BasicShapes/Cube.Cube"));
     Drops->SetStaticMesh(CubeAsset.Object);
 }

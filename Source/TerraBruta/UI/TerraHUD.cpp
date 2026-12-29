@@ -184,12 +184,17 @@ void ATerraHUD::ApplyPreferences()
             Camera->SetFOV(Angle);
         }
     }
+    if (GEngine)
+    {
+        static const float Normal = GEngine->DisplayGamma;
+        GEngine->DisplayGamma = Normal + 1.4f * (FMath::Clamp(Prefs.Brightness, 0.5f, 1.5f) - 1.f); // black and white stay, the middle moves
+    }
     if (UWorld* World = GetWorld())
     {
         FAudioDeviceHandle Audio = World->GetAudioDevice();
         if (Audio.IsValid())
         {
-            Audio->SetTransientPrimaryVolume(Prefs.Volume);
+            Audio->SetTransientPrimaryVolume(FMath::Square(Prefs.Volume));
         }
     }
 }

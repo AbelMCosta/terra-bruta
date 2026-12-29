@@ -247,6 +247,16 @@ void STerraGameHud::PaintMissions(FTerraPainter& P, const FVector2f& Size, float
 
     const ATerraVehicleActor* Seated = Cast<ATerraVehicleActor>(PC->GetPawn());
     float Y = !Seated || !Seated->IsCabView() ? 24.f : Seated->VehicleType == ETerraVehicle::Dozer ? 294.f : 226.f; // below what stands there in a cab
+    if (const FText Step = Game->FirstStepText(); !Step.IsEmpty())
+    {
+        TArray<FString> Lines;
+        Step.ToString().ParseIntoArrayLines(Lines);
+        P.Box(FVector2f(Left, Y), FVector2f(410.f, 44.f + 20.f * Lines.Num()), FLinearColor::White, TerraTheme::PanelBrush());
+        P.Text(FVector2f(Left + 12.f, Y + 6.f), FText::Format(LOCTEXT("FirstSteps", "Primeiros passos {0} / {1}"), FText::AsNumber(Game->FirstStep + 1), FText::AsNumber(UTerraGameSubsystem::FirstSteps)).ToString(), TerraTheme::Body, TerraTheme::Accent, true);
+        P.Text(FVector2f(Left + 398.f, Y + 9.f), LOCTEXT("HideGuide", "N: esconder").ToString(), TerraTheme::Caption, TerraTheme::Dim, false, 1.f);
+        for (int32 L = 0; L < Lines.Num(); ++L) { P.Text(FVector2f(Left + 12.f, Y + 32.f + 20.f * L), Lines[L], TerraTheme::Caption, TerraTheme::Text); }
+        Y += 50.f + 20.f * Lines.Num();
+    }
     int32 Shown = 0;
     for (const FTerraMission& Mission : Game->Missions())
     {

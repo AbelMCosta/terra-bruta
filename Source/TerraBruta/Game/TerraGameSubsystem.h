@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Async/Future.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "TerraTypes.h"
 #include "TerraGameSubsystem.generated.h"
@@ -35,6 +36,7 @@ public:
 
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+    virtual void Deinitialize() override;
     virtual void Tick(float DeltaTime) override;
     virtual TStatId GetStatId() const override;
 
@@ -49,7 +51,7 @@ public:
     ATerraVehicleActor* LastDelivered() const { return Delivered.Get(); }   // bought and not entered yet: the HUD points at it
     bool StartMission(FName Id);
     void Notify(const FText& Message, bool bWarning = false);
-    bool SaveGame(int32 Slot);
+    bool SaveGame(int32 Slot, bool bBackground = false);
     bool LoadGame(int32 Slot);
     bool HasSave(int32 Slot) const;
     void SetWeather(float RainMmPerHour);
@@ -68,7 +70,15 @@ public:
     FTerraOnChanged OnLookChanged;
 
     // ---- Additions beyond the document ----
-    // Slots: 0 autosave and F5/F9, 1..3 manual (menu), 9 smoke test.
+    // Slots: 0 quick save (F5/F9), 1..3 manual (menu), 4 autosave, 9 smoke test.
+    static constexpr int32 AutosaveSlot = 4;
+    int32 NewestSave() const;           // the slot written last among 0..4, or INDEX_NONE
+
+    // The guide for a new player (TerraFirstSteps.cpp). Text is empty when there is none.
+    static constexpr int32 FirstSteps = 5;
+    int32 FirstStep = INDEX_NONE;
+    FText FirstStepText() const;
+    void EndFirstSteps();
 
     // Session and possession (game mode, player controller).
     void BeginSession(APlayerController* Player);
@@ -124,11 +134,11 @@ private:
     void TickTow();
     void TickMissions(float Dt);
     void CompleteMission(int32 Index);
-    void LendRoller(bool bRoadActive);  // the road mission lends the machine that it cannot do without
+    void Lend(ETerraVehicle Type, bool bActive, const FText& Arrived, const FText& Returned);
     void SetObjective(int32 Index, const FText& Text, float Progress);
     float MeasureRoad(const FVector& From, const FVector& To, bool bNeedGravel, float& OutGoodMetres, struct FTerraRoadCheck* Check = nullptr) const;
-    bool ReadSave(int32 Slot, TArray<uint8>& OutPayload) const;
-    bool ApplySave(const TArray<uint8>& Payload);
+    int32 ReadSave(const FString& Path, TArray<uint8>& OutPayload) const;   // the version of the file, 0 when it is missing or damaged
+    bool ApplySave(const TArray<uint8>& Payload, int32 Version);
     void TickSmoke(float Dt);
 
     UPROPERTY() TArray<FTerraShopItem> ShopItems;
@@ -156,6 +166,11 @@ private:
     float Hours = 9.f;
     float Rain = 0.f;
     float AutosaveTimer = 0.f;
+    TFuture<bool> Writing;             // the autosave being written
+    void FinishSave(bool bWait);
+    float FirstStepTime = 0.f;
+    void StartFirstSteps();
+    void TickFirstSteps(float Dt);
     float WeatherTimer = 240.f;       // s until the weather changes by itself
     float MissionTimer = 0.f;
     float RaceClock = -1.f;

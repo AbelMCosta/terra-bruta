@@ -122,6 +122,8 @@ void ATerraTerrainActor::SetupGrass()
         M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         M->SetCanEverAffectNavigation(false);
         M->SetCastShadow(false); // contact shadows are enough at this size
+        M->bAffectDynamicIndirectLighting = false; // the ground below already gives this light
+        M->bAffectDistanceFieldLighting = false;
         M->SetCullDistances(int32(kGrassRadius * 100.f), int32(kGrassRadius * 100.f) + 100);
         M->SetupAttachment(RootComponent);
         M->RegisterComponent();

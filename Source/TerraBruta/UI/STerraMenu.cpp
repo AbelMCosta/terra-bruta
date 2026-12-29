@@ -1,4 +1,4 @@
-﻿#include "STerraMenu.h"
+#include "STerraMenu.h"
 
 #include "TerraHUD.h"
 #include "TerraTheme.h"
@@ -14,8 +14,8 @@
 
 namespace
 {
-// Slot 0 is written by the autosave and by F5; 1..3 are manual.
-constexpr int32 SaveSlots = 4;
+// Slot 0 is written by F5, 1..3 by hand, the last one by the autosave.
+constexpr int32 LastManualSlot = 3;
 }
 
 void STerraMenu::Construct(const FArguments& InArgs, ATerraHUD* InHud)
@@ -79,10 +79,11 @@ void STerraMenu::Construct(const FArguments& InArgs, ATerraHUD* InHud)
     {
         const bool bSave = Page == ETerraMenuPage::Save;
         Title = bSave ? LOCTEXT("SaveTitle", "GUARDAR JOGO") : LOCTEXT("LoadTitle", "CARREGAR JOGO");
-        for (int32 Slot = bSave ? 1 : 0; Slot < SaveSlots; ++Slot)
+        for (int32 Slot = bSave ? 1 : 0; Slot <= (bSave ? LastManualSlot : UTerraGameSubsystem::AutosaveSlot); ++Slot)
         {
             const bool bUsed = Game && Game->HasSave(Slot);
-            const FText SlotName = Slot == 0 ? LOCTEXT("Auto", "Gravação automática / rápida")
+            const FText SlotName = Slot == 0 ? LOCTEXT("Quick", "Gravação rápida (F5)")
+                : Slot == UTerraGameSubsystem::AutosaveSlot ? LOCTEXT("Autosave", "Gravação automática")
                 : FText::Format(LOCTEXT("Slot", "Ranhura {0}"), Slot);
             const FText Label = FText::Format(LOCTEXT("SlotLine", "{0}: {1}"), SlotName,
                 bUsed ? LOCTEXT("Used", "ocupada") : LOCTEXT("Empty", "vazia"));
@@ -131,15 +132,15 @@ void STerraMenu::Construct(const FArguments& InArgs, ATerraHUD* InHud)
         {
             Title = LOCTEXT("GameName", "TERRA BRUTA");
         }
-        // On the title screen this resumes the last automatic/quick save; greyed out if there is none.
+        // On the title screen this resumes the game saved last, however it was saved; greyed out if there is none.
         AddButton(LOCTEXT("Continue", "Continuar"), FSimpleDelegate::CreateLambda([this, bTitle]()
         {
             ATerraHUD* Owner = Hud.Get();
             if (!Owner) { return; }
             UTerraGameSubsystem* Sub = Owner->Game();
-            if (bTitle && !(Sub && Sub->LoadGame(0))) { return; }
+            if (bTitle && !(Sub && Sub->LoadGame(Sub->NewestSave()))) { return; }
             Owner->CloseAll();
-        }), !bTitle || (Game && Game->HasSave(0)));
+        }), !bTitle || (Game && Game->NewestSave() != INDEX_NONE));
         AddButton(LOCTEXT("New", "Novo jogo"), FSimpleDelegate::CreateLambda([this]()
         {
             Confirm(LOCTEXT("ConfirmNew", "Começar um novo jogo? O progresso não guardado perde-se."), FSimpleDelegate::CreateLambda([this]()

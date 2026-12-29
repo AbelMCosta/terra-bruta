@@ -26,7 +26,8 @@ private:
         float Fov = 90.f;
         float Sensitivity = 1.f;
         bool bInvert = false;
-        float Volume = 0.8f;
+        float Brightness = 1.f;
+        float Volume = 0.8f, MachineVolume = 1.f, SoilVolume = 1.f, WorldVolume = 1.f, MenuVolume = 1.f;
         float HudScale = 1.f;
         bool bImperial = false;
         int32 Language = 0;      // index into TerraLanguage::All()

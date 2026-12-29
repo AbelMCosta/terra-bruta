@@ -1,7 +1,7 @@
 # Runs the test area of the diggable volume off screen: digs, tunnels, pours, presses, saves, loads, takes pictures.
 #   powershell -ExecutionPolicy Bypass -File Tools\volume_test.ps1 -Project <mirror>\TerraBruta.uproject
 # Prints the PASS/FAIL lines and times; exit code 0 only if everything passed. Needs a built mirror with its Content.
-param([string]$Project = "$env:TEMP\terra\ue_main\TerraBruta.uproject", [string]$Out = "$env:TEMP\terra\volume_shots", [int]$Width = 1920, [int]$Height = 1080, [int]$TimeoutSec = 540, [string]$Extra = '')
+param([string]$Project = "$env:USERPROFILE\TerraBruta\TerraBruta.uproject", [string]$Out = "$env:TEMP\terra\volume_shots", [int]$Width = 1920, [int]$Height = 1080, [int]$TimeoutSec = 540, [string]$Extra = '')
 if (-not (Test-Path $Project)) { throw "Project not found: $Project" }
 New-Item -ItemType Directory -Force $Out | Out-Null
 Get-ChildItem $Out -Filter *.png | Remove-Item -Confirm:$false

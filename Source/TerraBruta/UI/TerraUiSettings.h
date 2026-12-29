@@ -1,4 +1,4 @@
-﻿// Player preferences that UGameUserSettings does not cover. Saved in GameUserSettings.ini.
+// Player preferences that UGameUserSettings does not cover. Saved in GameUserSettings.ini.
 // Camera and input code read these through UTerraUiSettings::Get().
 #pragma once
 
@@ -16,8 +16,14 @@ public:
     UPROPERTY(config) float FieldOfView = 90.f;      // degrees, horizontal
     UPROPERTY(config) float LookSensitivity = 1.f;   // multiplier, 0.2..3
     UPROPERTY(config) bool bInvertY = false;
-    UPROPERTY(config) float Volume = 0.8f;           // 0..1
+    UPROPERTY(config) float Volume = 0.8f;           // 0..1, over all of the following
+    UPROPERTY(config) float MachineVolume = 1.f;     // 0..1, squared where it is used, like all volumes
+    UPROPERTY(config) float SoilVolume = 1.f;        // soil and steps
+    UPROPERTY(config) float WorldVolume = 1.f;       // water, wind, rain
+    UPROPERTY(config) float MenuVolume = 1.f;
+    UPROPERTY(config) float Brightness = 1.f;        // 0.5..1.5, 1 = as made
     UPROPERTY(config) float HudScale = 1.f;          // 0.7..1.4
     UPROPERTY(config) bool bImperial = false;
+    UPROPERTY(config) bool bFirstStepsDone = false;  // the guide for a new player was followed or hidden
     UPROPERTY(config) FString Language;              // code from TerraLanguage; empty = not chosen yet
 };

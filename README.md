@@ -26,7 +26,7 @@ Jogo de máquinas pesadas num terreno totalmente simulado: escavar, empurrar, ca
 
 ## O que não está aqui
 
-A pasta `Content` do Unreal, os modelos realistas das pessoas e os movimentos capturados usam conteúdo da Epic Games, que não se pode redistribuir. Sem eles, o código usa uma personagem mais simples, gerada pelo próprio jogo. Os materiais criam-se com os programas de `Tools/Editor`.
+Os modelos realistas das pessoas e os movimentos capturados usam conteúdo da Epic Games, que não se pode redistribuir. Sem eles, o código usa uma personagem mais simples, gerada pelo próprio jogo. O resto da pasta `Content` está neste ramo, guardado com Git LFS: usa `git clone`, porque o ZIP do GitHub pode não trazer estes ficheiros. Vê `Content/LEIA-ME.md`.
 
 ## Direitos
 

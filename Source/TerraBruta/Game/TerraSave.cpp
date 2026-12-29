@@ -1,6 +1,7 @@
 // Versioned binary save: header (magic, version, size, CRC32) + payload, written through a temp file.
 #include "Game/TerraGameSubsystem.h"
 
+#include "Async/Async.h"
 #include "Character/TerraCharacter.h"
 #include "Engine/World.h"
 #include "Game/TerraGrade.h"
@@ -22,7 +23,7 @@
 namespace TerraSaveFormat
 {
 constexpr uint32 Magic = 0x53564254;   // "TBVS"
-constexpr int32 Version = 2;          // 2: trees, rocks and chains
+constexpr int32 Version = 2;          // 2: trees, rocks and chains. Raise it with every change of content; ApplySave keeps reading the older ones
 constexpr int32 HeaderSize = 16;
 
 FString Path(int32 Slot) { return FPaths::ProjectSavedDir() / TEXT("SaveGames") / FString::Printf(TEXT("terra_%d.tbs"), Slot); }
@@ -39,6 +40,24 @@ void Look(FArchive& Ar, FTerraCharacterLook& L)
         L.Face = FMath::Min<uint8>(GlassesFace >> 4, 4);
     }
 }
+
+// Temp file first; the previous save survives as .bak until the new one is in place. Runs on any thread.
+bool Write(const FString& Dest, const TArray<uint8>& Payload)
+{
+    TArray<uint8> File;
+    FMemoryWriter Head(File);
+    uint32 FileMagic = Magic;
+    int32 FileVersion = Version;
+    int32 Size = Payload.Num();
+    uint32 Crc = FCrc::MemCrc32(Payload.GetData(), Payload.Num());
+    Head << FileMagic << FileVersion << Size << Crc;
+    File.Append(Payload);
+    const FString Tmp = Dest + TEXT(".tmp");
+    IFileManager& Files = IFileManager::Get();
+    bool bOk = FFileHelper::SaveArrayToFile(File, *Tmp);
+    if (bOk && Files.FileExists(*Dest)) { bOk = Files.Move(*(Dest + TEXT(".bak")), *Dest, true); }
+    return bOk && Files.Move(*Dest, *Tmp, true);
+}
 }
 
 bool UTerraGameSubsystem::HasSave(int32 Slot) const
@@ -47,9 +66,25 @@ bool UTerraGameSubsystem::HasSave(int32 Slot) const
     return IFileManager::Get().FileExists(*P) || IFileManager::Get().FileExists(*(P + TEXT(".bak")));
 }
 
-bool UTerraGameSubsystem::SaveGame(int32 Slot)
+int32 UTerraGameSubsystem::NewestSave() const
+{
+    int32 Newest = INDEX_NONE;
+    FDateTime Latest = FDateTime::MinValue();
+    for (int32 Slot = 0; Slot <= AutosaveSlot; ++Slot)
+    {
+        // A missing file has the lowest time; the copy counts when the save itself is gone.
+        const FString P = TerraSaveFormat::Path(Slot);
+        const FDateTime Time = FMath::Max(IFileManager::Get().GetTimeStamp(*P), IFileManager::Get().GetTimeStamp(*(P + TEXT(".bak"))));
+        if (Time > Latest) { Latest = Time; Newest = Slot; }
+    }
+    return Newest;
+}
+
+bool UTerraGameSubsystem::SaveGame(int32 Slot, bool bBackground)
 {
     if (!bSessionStarted || !Running()) { return false; }
+    FinishSave(true);
+    const double Began = FPlatformTime::Seconds();
     TArray<uint8> Payload;
     FMemoryWriter Ar(Payload);
 
@@ -124,75 +159,82 @@ bool UTerraGameSubsystem::SaveGame(int32 Slot)
     if (Props()) { Props()->SaveState(PropBytes); }
     Ar << PropBytes;
 
-    TArray<uint8> File;
-    FMemoryWriter Head(File);
-    uint32 Magic = TerraSaveFormat::Magic;
-    int32 Version = TerraSaveFormat::Version;
-    int32 Size = Payload.Num();
-    uint32 Crc = FCrc::MemCrc32(Payload.GetData(), Payload.Num());
-    Head << Magic << Version << Size << Crc;
-    File.Append(Payload);
-
-    // Temp file first; the previous save survives as .bak until the new one is in place.
+    UE_LOG(LogTerra, Display, TEXT("Save %d: %.1f ms to collect %.1f MB"), Slot, (FPlatformTime::Seconds() - Began) * 1000.0, Payload.Num() / 1048576.0);
     const FString Dest = TerraSaveFormat::Path(Slot);
-    const FString Tmp = Dest + TEXT(".tmp");
-    IFileManager& Files = IFileManager::Get();
-    bool bOk = FFileHelper::SaveArrayToFile(File, *Tmp);
-    if (bOk && Files.FileExists(*Dest)) { bOk = Files.Move(*(Dest + TEXT(".bak")), *Dest, true); }
-    bOk = bOk && Files.Move(*Dest, *Tmp, true);
+    if (bBackground)
+    {
+        // The game goes on while the file is written; FinishSave waits for it before any other save or load.
+        Writing = Async(EAsyncExecution::Thread, [Dest, Payload = MoveTemp(Payload)]() { return TerraSaveFormat::Write(Dest, Payload); });
+        return true;
+    }
+    const bool bOk = TerraSaveFormat::Write(Dest, Payload);
     if (!bOk) { Notify(LOCTEXT("SaveFail", "Não foi possível guardar o jogo."), true); }
     return bOk;
 }
 
-bool UTerraGameSubsystem::ReadSave(int32 Slot, TArray<uint8>& OutPayload) const
+void UTerraGameSubsystem::Deinitialize()
 {
-    const FString Base = TerraSaveFormat::Path(Slot);
-    for (const FString& Path : { Base, Base + TEXT(".bak") })
+    if (Writing.IsValid()) { Writing.Wait(); }   // the next level may read this file
+    Super::Deinitialize();
+}
+
+void UTerraGameSubsystem::FinishSave(bool bWait)
+{
+    if (!Writing.IsValid() || (!bWait && !Writing.IsReady())) { return; }
+    const bool bOk = Writing.Get();
+    Writing = TFuture<bool>();
+    if (!bOk) { Notify(LOCTEXT("SaveFail", "Não foi possível guardar o jogo."), true); }
+}
+int32 UTerraGameSubsystem::ReadSave(const FString& Path, TArray<uint8>& OutPayload) const
+{
+    TArray<uint8> File;
+    if (!IFileManager::Get().FileExists(*Path) || !FFileHelper::LoadFileToArray(File, *Path)) { return 0; }
+    if (File.Num() < TerraSaveFormat::HeaderSize) { return 0; }
+    FMemoryReader Head(File);
+    uint32 Magic = 0, Crc = 0;
+    int32 Version = 0, Size = 0;
+    Head << Magic << Version << Size << Crc;
+    if (Magic != TerraSaveFormat::Magic || Version < 1 || Size != File.Num() - TerraSaveFormat::HeaderSize
+        || Crc != FCrc::MemCrc32(File.GetData() + TerraSaveFormat::HeaderSize, Size))
     {
-        TArray<uint8> File;
-        if (!IFileManager::Get().FileExists(*Path) || !FFileHelper::LoadFileToArray(File, *Path)) { continue; }
-        if (File.Num() < TerraSaveFormat::HeaderSize) { continue; }
-        FMemoryReader Head(File);
-        uint32 Magic = 0, Crc = 0;
-        int32 Version = 0, Size = 0;
-        Head << Magic << Version << Size << Crc;
-        if (Magic != TerraSaveFormat::Magic || Version != TerraSaveFormat::Version
-            || Size != File.Num() - TerraSaveFormat::HeaderSize
-            || Crc != FCrc::MemCrc32(File.GetData() + TerraSaveFormat::HeaderSize, Size))
-        {
-            UE_LOG(LogTerra, Warning, TEXT("Rejected save %s"), *Path);
-            continue;
-        }
-        OutPayload.Reset();
-        OutPayload.Append(File.GetData() + TerraSaveFormat::HeaderSize, Size);
-        return true;
+        UE_LOG(LogTerra, Warning, TEXT("Damaged save %s"), *Path);
+        return 0;
     }
-    return false;
+    OutPayload.Reset();
+    OutPayload.Append(File.GetData() + TerraSaveFormat::HeaderSize, Size);
+    return Version;
 }
 
 bool UTerraGameSubsystem::LoadGame(int32 Slot)
 {
     if (!bSessionStarted || !Running()) { return false; }
-    TArray<uint8> Payload;
-    const bool bRead = ReadSave(Slot, Payload);
-    if (!bRead || !ApplySave(Payload))
+    FinishSave(true);
+    const FString Base = TerraSaveFormat::Path(Slot);
+    bool bNewer = false, bOldMap = false;
+    for (const bool bCopy : { false, true })   // the previous save when the last one is damaged
     {
+        TArray<uint8> Payload;
+        const int32 Version = ReadSave(bCopy ? Base + TEXT(".bak") : Base, Payload);
+        if (Version == 0) { continue; }
+        if (Version > TerraSaveFormat::Version) { bNewer = true; continue; }
+        if (ApplySave(Payload, Version))
+        {
+            FirstStep = INDEX_NONE;   // the guide is for a new game
+            Notify(bCopy ? LOCTEXT("LoadedCopy", "O último jogo guardado não abriu. Foi carregada a cópia anterior.") : LOCTEXT("Loaded", "Jogo carregado."), bCopy);
+            return true;
+        }
         // The map changed since: the holes and heaps of that game would lie in the wrong places.
         TArray<uint8> Bytes;
-        if (bRead) { FMemoryReader Ar(Payload); Ar << Bytes; }
-        if (terra::IsOldTerrainSave(Bytes.GetData(), size_t(Bytes.Num())))
-        {
-            Notify(LOCTEXT("LoadOld", "Este jogo guardado é de uma versão anterior do mapa e não pode ser aberto. Comece um jogo novo."), true);
-            return false;
-        }
-        Notify(LOCTEXT("LoadFail", "Não há jogo guardado válido nesse espaço."), true);
-        return false;
+        FMemoryReader Ar(Payload);
+        Ar << Bytes;
+        bOldMap = bOldMap || terra::IsOldTerrainSave(Bytes.GetData(), size_t(Bytes.Num()));
     }
-    Notify(LOCTEXT("Loaded", "Jogo carregado."));
-    return true;
+    Notify(bNewer ? LOCTEXT("LoadNewer", "Este jogo guardado é de uma versão mais recente. Atualiza o jogo para o abrir.")
+        : bOldMap ? LOCTEXT("LoadOld", "Este jogo guardado é de uma versão anterior do mapa e não pode ser aberto. Comece um jogo novo.")
+        : LOCTEXT("LoadFail", "Não há jogo guardado válido nesse espaço."), true);
+    return false;
 }
-
-bool UTerraGameSubsystem::ApplySave(const TArray<uint8>& Payload)
+bool UTerraGameSubsystem::ApplySave(const TArray<uint8>& Payload, int32 Version)
 {
     FMemoryReader Ar(Payload);
     TArray<uint8> Bytes;
@@ -288,8 +330,8 @@ bool UTerraGameSubsystem::ApplySave(const TArray<uint8>& Payload)
     }
     // Last: chains look for the vehicles, which are back in place by now.
     TArray<uint8> PropBytes;
-    Ar << PropBytes;
-    if (Props() && !Props()->LoadState(PropBytes)) { UE_LOG(LogTerra, Warning, TEXT("Props state rejected")); }
+    if (Version >= 2) { Ar << PropBytes; }
+    if (Version >= 2 && Props() && !Props()->LoadState(PropBytes)) { UE_LOG(LogTerra, Warning, TEXT("Props state rejected")); }
 
     RaceClock = -1.f;
     SetWeather(Rain);

@@ -14,6 +14,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "TerraWorldSubsystem.h"
+#include "Terrain/TerraGrains.h"
 #include "Vehicles/TerraVehicleActor.h"
 
 #define LOCTEXT_NAMESPACE "TerraGame"
@@ -353,6 +354,7 @@ void UTerraGameSubsystem::BeginSession(APlayerController* Player)
     DeliverVehicle(ETerraVehicle::Dozer);
     SpawnCharacter(Player, GroundAt(Depot, 1.f), 0.f);
     if (FParse::Param(FCommandLine::Get(), TEXT("TerraSmoke"))) { TickSmoke(0.f); }
+    else { StartFirstSteps(); }
     Notify(LOCTEXT("Welcome", "Bem-vindo à Terra Bruta. J abre as missões, B a loja, F entra nas máquinas."));
 }
 
@@ -609,11 +611,16 @@ void UTerraGameSubsystem::Tick(float DeltaTime)
         SetWeather(bWet ? FMath::FRandRange(2.f, 25.f) : 0.f);
         if (bWet) { Notify(LOCTEXT("RainStart", "Começou a chover.")); }
     }
+    TickFirstSteps(DeltaTime);
+    FinishSave(false);
     AutosaveTimer += DeltaTime;
-    if (AutosaveTimer >= 300.f)
+    // A save puts all flying soil on the ground at once: wait up to a minute for a quiet moment.
+    const UTerraGrains* Loose = GetWorld()->GetSubsystem<UTerraGrains>();
+    const bool bQuiet = !Loose || !Loose->IsActive() || Loose->Core()->Stats().active < 100;
+    if (AutosaveTimer >= (bQuiet ? 300.f : 360.f))
     {
         AutosaveTimer = 0.f;
-        SaveGame(0);
+        SaveGame(AutosaveSlot, true);
     }
 }
 

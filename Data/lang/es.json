@@ -40,8 +40,8 @@
       "BikeT": "Pista de motocross",
       "BikeD": "Moldea una pista en la zona señalada, márcala con 5 o más estacas y da una vuelta en moto.",
       "JumpT": "Salto del precipicio",
-      "JumpD": "Salta del precipicio con el camión articulado: 8 m y 0,7 s en el aire.",
-      "RollerBack": "El rodillo prestado ha sido devuelto.",
+      "JumpD": "Salta del precipicio con el camión articulado: 8 m y 0,7 s en el aire. El camión es prestado.",
+      "TruckLent": "Camión prestado para la misión: está en el depósito, sigue la marca.", "TruckBack": "El camión prestado ha sido devuelto.", "RollerBack": "El rodillo prestado ha sido devuelto.",
       "RollerLent": "Rodillo prestado para la misión: está en el depósito, sigue la marca.",
       "RescueT": "Rescate en el lodo",
       "RescueD": "Hay una pala cargadora atascada y sin combustible. Engancha la cadena (G) y remólcala a tierra firme.",
@@ -71,7 +71,7 @@
     "TerraInput": { "Saved": "Partida guardada." },
     "TerraSave": {
       "SaveFail": "No se ha podido guardar la partida.",
-      "LoadOld": "Esta partida es de una versión anterior del mapa y no se puede abrir. Empieza una partida nueva.",
+      "LoadNewer": "Esta partida es de una versión más reciente. Actualiza el juego para abrirla.", "LoadedCopy": "La última partida guardada no se abrió. Se cargó la copia anterior.", "LoadOld": "Esta partida es de una versión anterior del mapa y no se puede abrir. Empieza una partida nueva.",
       "LoadFail": "No hay ninguna partida válida en esa ranura.",
       "Loaded": "Partida cargada."
     },
@@ -89,7 +89,16 @@
       "Gloves": "Guantes", "WorkGloves": "De trabajo", "LeatherGloves": "De cuero",
       "Random": "Aleatorio", "Reset": "Restablecer", "Cancel": "Cancelar", "Apply": "Aplicar", "Title": "PERSONAJE"
     },
+    "TerraFirstSteps": {
+      "Enter": "Acércate al buldócer y sube con F.",
+      "Push": "Baja la hoja con la flecha abajo\ny avanza con W para empujar tierra.",
+      "Level": "Pulsa T: la hoja mantiene la altura\nsola y el suelo queda liso.",
+      "Stake": "Baja con F, compra una estaca en la tienda (B) y\ncolócala. Las estacas marcan la altura del camino.",
+      "Mission": "Abre las misiones con J y empieza la primera.",
+      "Done": "Ya sabes lo esencial. Las misiones siempre muestran lo que falta."
+    },
     "TerraGameHud": {
+      "FirstSteps": "Primeros pasos {0} / {1}", "HideGuide": "N: ocultar",
       "AutoLevel": "Nivelación [T]",
       "Placing": "Colocando equipo: gira, ajusta y confirma",
       "Enter": "[F]  /  Y (mando): subir a {0}",
@@ -112,7 +121,7 @@
       "Title": "MAPA"
     },
     "TerraMenu": {
-      "Paused": "PAUSA", "SaveTitle": "GUARDAR PARTIDA", "LoadTitle": "CARGAR PARTIDA", "Auto": "Guardado automático / rápido", "Slot": "Ranura {0}", "SlotLine": "{0}: {1}",
+      "Paused": "PAUSA", "SaveTitle": "GUARDAR PARTIDA", "LoadTitle": "CARGAR PARTIDA", "Quick": "Guardado rápido (F5)", "Autosave": "Guardado automático", "Slot": "Ranura {0}", "SlotLine": "{0}: {1}",
       "Used": "ocupada", "Empty": "vacía", "Saved": "Partida guardada.", "Overwrite": "¿Sustituir la partida guardada en esta ranura?",
       "ConfirmLoad": "¿Cargar esta partida? Se perderá el progreso no guardado.", "Back": "Volver", "GameName": "TERRA BRUTA", "Continue": "Continuar", "New": "Nueva partida",
       "ConfirmNew": "¿Empezar una nueva partida? Se perderá el progreso no guardado.", "Save": "Guardar partida", "Load": "Cargar partida", "Character": "Personaje", "Settings": "Ajustes",
@@ -120,6 +129,7 @@
       "Language": "Idioma (Language)", "LanguageHint": "Puedes cambiarlo más tarde en los ajustes."
     },
     "TerraSettings": {
+      "Brightness": "Brillo de la imagen", "Sound": "Sonido", "VolumeMachines": "Máquinas", "VolumeSoil": "Tierra y pasos", "VolumeWorld": "Agua, viento y lluvia", "VolumeMenus": "Menús",
       "On": "Activado", "Off": "Desactivado", "Pct": "{0} %", "Video": "Imagen", "Quality": "Calidad", "Low": "Baja", "Medium": "Media", "High": "Alta", "Epic": "Épica", "Cine": "Cine",
       "ResScale": "Escala de resolución", "Window": "Modo de ventana", "Full": "Pantalla completa", "Borderless": "Sin bordes", "Windowed": "Ventana", "Resolution": "Resolución",
       "VSync": "Sincronización vertical", "Limit": "Límite de imágenes/s", "NoLimit": "Sin límite", "Fov": "Campo de visión", "Deg": "{0}°",
