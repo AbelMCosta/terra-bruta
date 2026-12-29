@@ -3,7 +3,7 @@
 namespace TerraParts
 {
 // Strokes on a grid 4 wide and 6 high: pairs of digits x y, strokes separated by spaces.
-static const TCHAR* Strokes(TCHAR C)
+const TCHAR* Strokes(TCHAR C)
 {
     switch (C)
     {

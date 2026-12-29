@@ -109,3 +109,11 @@ O coordenador aprovou o estilo do buldózer e pediu para seguir sem esperar resp
 - Por medir com o PC sossegado: tempo de criação das máquinas 1 a 6 (buldózer: 2,6 a 3,1 ms) e tempo por imagem ao descarregar o camião. Os tempos de empurrar, carregar e escavar são de antes do mapa novo e do fumo novo.
 - Limites conhecidos: barro húmido com grãos enche 6 pontos menos na pá (110 para 104 %); a segunda passagem da escavadora em barro firme baixou de 115 para 103 %; empurrar com o buldózer fica acima do objectivo de 16,7 ms.
 - **Teclas (29 dez.):** todas as teclas do jogador estão numa só tabela, `Source/TerraBruta/UI/TerraKeys.cpp`; comandos e textos do ecrã lêem-na (`TerraKeys::Get` / `Label`), nunca `EKeys::` directo. Página `STerraKeys`. Teste: `-TerraKeysTest=<pasta>` duas vezes seguidas, com placa gráfica (a primeira grava, a segunda repõe).
+
+## Mota de motocross nova (29 dez., ponto 17)
+
+- **Modelo:** `TerraPartsBike.cpp` (quadro, plásticos, banco, escape, braço, corrente, amortecedor), `TerraPartsBikeEngine.cpp`, `TerraPartsBikeFront.cpp` (rodas, guiador, garfo), ferramentas em `TerraBikeShapes.h`. 178 mil triângulos ao perto; passos de distância próprios (12 e 40 m).
+- **Roda da frente:** saía do garfo porque a roda era desenhada a subir a direito e a virar num eixo vertical, enquanto o garfo virava e corria no eixo inclinado da direcção (até 14 cm de diferença). Agora `Source/TerraCore/Vehicle/BikeGeometry.h` coloca garfo, braço e rodas juntos, com o pneu no chão onde a física o tem. A física não mudou.
+- **Verificar:** `-TerraBikeFit -nullrhi` mede folgas nas próprias malhas (todo o ângulo e curso; sai com 1 se algo tocar); `-TerraBikeTour=<pasta>` tira as fotografias e mede a placa gráfica (`-TerraBikeFrom=99`: só a medida); `Tools\test_core.ps1 -Test bike` tem o teste `axles`.
+- **Regra:** quem mudar o garfo, o guarda-lamas ou o radiador volta a correr `-TerraBikeFit`. A folga mais pequena é 8,8 mm (pneu ao guarda-lamas, no fim do curso).
+- **Postura:** `SeatElbows` em `FTerraAnimInput` levanta os cotovelos; só a mota o usa. De pé ainda não há postura.

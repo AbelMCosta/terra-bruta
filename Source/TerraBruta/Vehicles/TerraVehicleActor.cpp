@@ -18,6 +18,7 @@
 #include "UI/TerraUiSettings.h"
 #include "Vehicle/VehicleLoad.h"
 #include "Vehicles/TerraVehicleMeshes.h"
+#include "Vehicles/TerraBikeShapes.h"
 #include "Vehicles/TerraVehicleParts.h"
 #include "Vehicles/TerraVehicleSound.h"
 
@@ -38,7 +39,7 @@ static FLinearColor MakePaint(ETerraVehicle Type)
     case ETerraVehicle::Excavator: return FLinearColor(0.80f, 0.20f, 0.025f);       // tangerine
     case ETerraVehicle::ArticulatedTruck: return FLinearColor(0.78f, 0.38f, 0.02f); // construction amber
     case ETerraVehicle::Compactor: return FLinearColor(0.07f, 0.22f, 0.46f);        // sky blue
-    case ETerraVehicle::DirtBike: return FLinearColor(0.26f, 0.06f, 0.36f);         // violet
+    case ETerraVehicle::DirtBike: return FLinearColor(0.105f, 0.018f, 0.30f);         // violet
     default: return FLinearColor(0.055f, 0.17f, 0.07f);                             // forest green
     }
 }
@@ -275,7 +276,7 @@ void ATerraVehicleActor::BuildVisuals()
     if (!Shared) { return; }
     for (int32 I = 0; I <= TerraVeh::SmokeMat; ++I)
     {
-        UMaterialInterface* Base = Shared->Material(I);
+        UMaterialInterface* Base = Model->bMoto ? Shared->MotoMaterial(I) : Shared->Material(I);
         UMaterialInstanceDynamic* Mid = Base ? UMaterialInstanceDynamic::Create(Base, this) : nullptr;
         if (Mid && I < TerraMatCount)
         {
@@ -305,9 +306,9 @@ void ATerraVehicleActor::BuildVisuals()
     for (UStaticMesh* Mesh : Set.Parts) { Dress(Mesh, PartMeshes); }
     for (UStaticMesh* Mesh : Set.Rams) { Dress(Mesh, RamMeshes); }
     for (UStaticMesh* Mesh : Set.Levers) { Dress(Mesh, LeverMeshes); }
-    if (Model->Track.bUsed)
+    if (Model->Track.bUsed || Model->bMoto)
     {
-        for (int32 I = 0; I < 2 * Set.Shoes.Num(); ++I) // filled by the first update
+        for (int32 I = 0; I < (Model->bMoto ? 1 : 2) * Set.Shoes.Num(); ++I) // filled by the first update
         {
             UStaticMesh* Shoe = Set.Shoes[I % Set.Shoes.Num()];
             UInstancedStaticMeshComponent* M = NewObject<UInstancedStaticMeshComponent>(this);
@@ -414,6 +415,7 @@ void ATerraVehicleActor::UpdateParts()
         const int32 I = PartIndex(P.part, P.index);
         if (!PartMeshes.IsValidIndex(I)) { continue; }
         FTransform T = TerraUnits::ToUE(P.local);
+        if (Model->bMoto && P.part == EPart::Wheel && P.index == 1) { ChainSpin = P.spin; }
         if (P.part == EPart::Wheel || P.part == EPart::Drum) { T.SetRotation(T.GetRotation() * FQuat(FVector(0.0, 1.0, 0.0), FMath::Fmod(double(P.spin), 2.0 * UE_DOUBLE_PI))); }
         PartMeshes[I]->SetRelativeTransform(T);
     }
@@ -427,6 +429,7 @@ void ATerraVehicleActor::UpdateParts()
         const FQuat Turn = FQuat::FindBetweenVectors(Rb - Ra, B - A);
         PartMeshes[I]->SetRelativeTransform(FTransform(Turn, 0.5 * (A + B) - Turn.RotateVector(0.5 * (Ra + Rb))) * Base);
     }
+    if (Model->bMoto) { UpdateChain(); }
     const int32 Gate = PartIndex(EPart::Bed, 1);
     if (PartMeshes.IsValidIndex(Gate))
     {
@@ -468,7 +471,7 @@ void ATerraVehicleActor::UpdateRams()
             B = Ta.TransformPosition(FVector(End.X, 0.0, End.Y) * 100.0);
         }
         const double Dist = FMath::Max(5.0, FVector::Dist(A, B)), Barrel = R.Barrel * 100.0;
-        const FQuat Rot = FRotationMatrix::MakeFromXZ(B - A, Ta.GetUnitAxis(EAxis::Z)).ToQuat();
+        const FQuat Rot = (R.Style == ETerraRam::Hydraulic ? FRotationMatrix::MakeFromXZ(B - A, Ta.GetUnitAxis(EAxis::Z)) : FRotationMatrix::MakeFromXY(B - A, Ta.GetUnitAxis(EAxis::Y))).ToQuat();
         const double Fit = FMath::Min(1.0, (Dist - R.Radius * 160.0) / Barrel); // never pokes through the far pin
         RamMeshes[I * 3]->SetRelativeTransform(FTransform(Rot, A, FVector(FMath::Max(0.2, Fit), 1.0, 1.0)));
         const double Start = Barrel * FMath::Max(0.2, Fit) * 0.9;
@@ -522,6 +525,49 @@ void ATerraVehicleActor::UpdateTrack(int32 Side, float Travel)
         if (bFirst) { M->AddInstances(Places[K], false); }
         else { M->BatchUpdateInstancesTransforms(0, Places[K], false, true); }
     }
+}
+
+// Drive chain of the bike: pieces of two pitches along the two arcs and the two runs between the sprockets, moving with the rear wheel.
+void ATerraVehicleActor::UpdateChain()
+{
+    using namespace TerraParts;
+    const int32 Wheel = PartIndex(EPart::Wheel, 1);
+    if (TrackMeshes.Num() != 1 || !PartMeshes.IsValidIndex(Wheel)) { return; }
+    const FVector End = PartMeshes[Wheel]->GetRelativeLocation();
+    if (FMath::Abs(ChainSpin - ChainDrawn) < 0.004f && FVector::DistSquared(End, ChainEnd) < 0.01) { return; }
+    const bool bFirst = ChainDrawn > 1.e8f;
+    if (!bFirst) // too small to see from afar
+    {
+        const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        if (PC && PC->PlayerCameraManager && FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(), GetActorLocation()) > FMath::Square(2500.0)) { return; }
+    }
+    ChainDrawn = ChainSpin;
+    ChainEnd = End;
+    const FVector2D A(Moto::Cog.X, Moto::Cog.Z), B(End.X * 0.01, End.Z * 0.01), D = A - B, Ahead = D.GetSafeNormal(), Over(-Ahead.Y, Ahead.X);
+    const double L = D.Size(), Rf = Moto::FrontCog, Rr = Moto::RearCog, Tilt = FMath::Asin((Rr - Rf) / L), Run = FMath::Sqrt(L * L - FMath::Square(Rr - Rf));
+    const double ArcF = (UE_DOUBLE_PI - 2.0 * Tilt) * Rf, ArcR = (UE_DOUBLE_PI + 2.0 * Tilt) * Rr, Round = 2.0 * Run + ArcF + ArcR;
+    const int32 Links = FMath::RoundToInt32(Round / ChainStep);
+    const double Step = Round / Links, Along = FMath::Fmod(double(ChainSpin) * Rr, Step);
+    const auto Ray = [&](double Angle) { return Ahead * FMath::Cos(Angle) + Over * FMath::Sin(Angle); }; // 0 ahead, a quarter turn up
+    const double Lift = 0.5 * UE_DOUBLE_PI + Tilt; // where the runs leave the sprockets
+    TArray<FTransform> Places;
+    for (int32 K = 0; K < Links; ++K)
+    {
+        // Over the top to the front, round the small sprocket, back below, round the large one.
+        double S = FMath::Fmod(K * Step + Along + Round, Round);
+        FVector2D P, Out;
+        if (S < Run) { Out = Ray(Lift); P = FMath::Lerp(B + Out * Rr, A + Out * Rf, S / Run) - Over * (0.006 * FMath::Sin(UE_DOUBLE_PI * S / Run)); }
+        else if ((S -= Run) < ArcF) { Out = Ray(Lift - S / Rf); P = A + Out * Rf; }
+        else if ((S -= ArcF) < Run) { Out = Ray(-Lift); P = FMath::Lerp(A + Out * Rf, B + Out * Rr, S / Run) - Over * (0.012 * FMath::Sin(UE_DOUBLE_PI * S / Run)); }
+        else { Out = Ray(-Lift - (S - Run) / Rr); P = B + Out * Rr; }
+        const FMatrix Turn(FVector(Out.Y, 0.0, -Out.X), FVector(0.0, 1.0, 0.0), FVector(Out.X, 0.0, Out.Y), FVector::ZeroVector);
+        Places.Add(FTransform(FQuat(Turn), FVector(P.X, Moto::ChainY, P.Y) * 100.0));
+    }
+    // Its length changes a little as the arm moves: the count may differ by one.
+    UInstancedStaticMeshComponent* M = TrackMeshes[0];
+    while (M->GetInstanceCount() > Places.Num()) { M->RemoveInstance(M->GetInstanceCount() - 1); }
+    while (M->GetInstanceCount() < Places.Num()) { M->AddInstance(Places[M->GetInstanceCount()]); }
+    M->BatchUpdateInstancesTransforms(0, Places, false, true);
 }
 
 // The load has the outline the core computed for this tilt, soil and moisture, crowned across the width.

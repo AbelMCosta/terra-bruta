@@ -11,7 +11,8 @@ const FTerraMesh& TerraTrackShoe(ETerraVehicle Type)
     if (!Shoe)
     {
         Shoe = MakeUnique<FTerraMesh>();
-        TerraParts::TrackShoe(*Shoe, V.Track);
+        if (V.bMoto) { TerraParts::ChainLink(*Shoe); }
+        else { TerraParts::TrackShoe(*Shoe, V.Track); }
         Shoe->Finish();
     }
     return *Shoe;
@@ -126,12 +127,11 @@ void Plate(FTerraMesh& M, const TArray<V2>& Outline, float Y, float Thickness, f
 void Wheel(FTerraMesh& M, ETyre Kind, float R, float W, float OutDir)
 {
     const float H = 0.5f * W;
-    const bool bBike = Kind == ETyre::Knobbly;
-    const float Rim = R * (bBike ? 0.70f : (Kind == ETyre::Trailer ? 0.52f : 0.56f));
-    const float LugH = bBike ? 0.016f : (Kind == ETyre::Trailer ? 0.014f : 0.045f);
+    const float Rim = R * (Kind == ETyre::Trailer ? 0.52f : 0.56f);
+    const float LugH = Kind == ETyre::Trailer ? 0.014f : 0.045f;
     const float Rc = R - LugH;       // carcass
-    const float Crown = bBike ? 0.45f : 0.12f;
-    const int32 Seg = bBike ? 56 : 48;
+    const float Crown = 0.12f;
+    const int32 Seg = 48;
 
     // Carcass with bead, bulging side wall and rounded shoulder; two moulded ribs on the wall.
     M.Mat = ETerraMat::Rubber;
@@ -147,24 +147,7 @@ void Wheel(FTerraMesh& M, ETyre Kind, float R, float W, float OutDir)
     M.Lathe(P, Seg);
 
     // Tread.
-    if (bBike)
-    {
-        const int32 N = 34;
-        for (int32 I = 0; I < N; ++I)
-        {
-            const float A = 2.f * UE_PI * (float(I) + 0.5f) / float(N);
-            const FQuat4f Around(V3(0, 1, 0), -A); // turns Z towards X
-            const bool bOdd = (I & 1) != 0;
-            for (int32 K = -2; K <= 2; ++K)
-            {
-                if (bOdd != ((K & 1) != 0)) { continue; }
-                const float Y = float(K) * H * 0.44f, Tilt = -float(K) * 0.30f;
-                const float Rk = Rc - Crown * W * 0.10f * float(K * K) * 0.35f;
-                M.Lug(Around.RotateVector(V3(0.f, Y, Rk + LugH * 0.3f)), V3(0.011f, H * 0.19f, LugH * 0.8f), Around * FQuat4f(V3(1, 0, 0), Tilt), 0.8f);
-            }
-        }
-    }
-    else if (Kind == ETyre::Trailer)
+    if (Kind == ETyre::Trailer)
     {
         const int32 N = 40;
         for (int32 I = 0; I < N; ++I)
@@ -201,28 +184,6 @@ void Wheel(FTerraMesh& M, ETyre Kind, float R, float W, float OutDir)
 
     // Rim, disc and hub.
     const float Face = OutDir * H;
-    if (bBike)
-    {
-        M.Mat = ETerraMat::Chrome;
-        M.Lathe({ V2(-H * 0.62f, Rim - 0.030f), V2(-H * 0.72f, Rim + 0.004f), V2(-H * 0.40f, Rim - 0.004f), V2(0.f, Rim - 0.018f), V2(H * 0.40f, Rim - 0.004f), V2(H * 0.72f, Rim + 0.004f), V2(H * 0.62f, Rim - 0.030f), V2(-H * 0.62f, Rim - 0.030f) }, 56);
-        M.Mat = ETerraMat::Frame;
-        M.Lathe({ V2(-0.055f, 0.f), V2(-0.055f, 0.034f), V2(-0.030f, 0.036f), V2(-0.024f, 0.022f), V2(0.024f, 0.022f), V2(0.030f, 0.036f), V2(0.055f, 0.034f), V2(0.055f, 0.f) }, 20);
-        M.Mat = ETerraMat::Steel;
-        for (int32 I = 0; I < 36; ++I) // crossed spokes
-        {
-            const float A = 2.f * UE_PI * float(I) / 36.f, B = A + ((I & 2) ? 0.55f : -0.55f), Y = (I & 1) ? 0.030f : -0.030f;
-            M.Cylinder(V3(FMath::Cos(B) * 0.033f, Y, FMath::Sin(B) * 0.033f), V3(FMath::Cos(A) * (Rim - 0.022f), Y * 0.25f, FMath::Sin(A) * (Rim - 0.022f)), 0.0021f, 5, 0.f);
-        }
-        const float Yd = -0.062f;
-        M.Lathe({ V2(Yd, 0.072f), V2(Yd, 0.118f), V2(Yd + 0.004f, 0.118f), V2(Yd + 0.004f, 0.072f), V2(Yd, 0.072f) }, 40); // brake disc
-        M.Bolts(V3(0.f, Yd, 0.f), 0.055f, 6, 0.005f, -1.f);
-        for (int32 I = 0; I < 6; ++I)
-        {
-            const float A = 2.f * UE_PI * float(I) / 6.f;
-            M.Cylinder(V3(FMath::Cos(A) * 0.03f, Yd + 0.002f, FMath::Sin(A) * 0.03f), V3(FMath::Cos(A + 0.4f) * 0.08f, Yd + 0.002f, FMath::Sin(A + 0.4f) * 0.08f), 0.005f, 6, 0.f);
-        }
-        return;
-    }
     M.Mat = ETerraMat::Accent;
     const float Disc = Face - OutDir * W * 0.26f;
     for (float S : { -1.f, 1.f }) // rim flanges and drop centre

@@ -568,7 +568,8 @@ void ATerraCharacter::TickSeated(float Dt)
     {
         A.SeatHand = FVector3f(0.52f, 0.34f, 0.27f);
         A.SeatFoot = FVector3f(0.10f, 0.20f, -0.46f);
-        A.SeatLean = 0.54f;
+        A.SeatLean = 0.47f;
+        A.SeatElbows = 1.f;
     }
     Seat->Touch(A.SeatHands, A.SeatFeet);
     if (const terra::IVehicle* Core = Seat->Core())
@@ -669,6 +670,8 @@ void ATerraCharacter::TickCamera(float Dt)
     bool bInside = bFirstPerson && !Seat && IsPlayerControlled();
     if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
     {
+        // On a fast machine the camera of the last frame is far behind: the view itself decides, not only the distance.
+        bInside |= Seat && Seat->InCabView() && PC->GetViewTarget() == Seat;
         if (PC->PlayerCameraManager)
         {
             bInside |= FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(), Human->EyeLocation()) < FMath::Square(35.0);

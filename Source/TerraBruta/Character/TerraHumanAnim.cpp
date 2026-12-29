@@ -166,7 +166,7 @@ void FTerraHumanAnimator::Evaluate(const FModel& Model, const FTerraAnimInput& I
         {
             const FTerraSeatTouch& T = In.SeatHands[Side];
             Target = PelvisPos + (T.bUsed ? T.Pos - T.Along * (0.075f * S) - T.Palm * (0.028f * S) : In.SeatHand * FVector3f(1.f, Y, 1.f) * S);
-            Pole = FVector3f(-0.35f, Y * 0.55f, -0.75f); // elbows low and a little out
+            Pole = FMath::Lerp(FVector3f(-0.35f, Y * 0.55f, -0.75f), FVector3f(-0.30f, Y * 0.95f, 0.30f), In.SeatElbows); // low and a little out
             bReach = true;
         }
         else if (In.Pose == ETerraPose::Mantle)

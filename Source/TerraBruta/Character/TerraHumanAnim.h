@@ -32,6 +32,7 @@ struct FTerraAnimInput
     FVector3f SeatHand = FVector3f(0.42f, 0.2f, 0.22f); // right hand; left mirrors Y
     FVector3f SeatFoot = FVector3f(0.45f, 0.17f, -0.42f);
     float SeatLean = -0.08f;      // rad, positive = forward
+    float SeatElbows = 0.f;       // 0 low beside the body, 1 raised and out as on a motocross bike
     float Sink = 0.f;             // m the boots sink into the ground (mud)
     float Gather = 0.f;           // 0..1 crouching before a jump
 };

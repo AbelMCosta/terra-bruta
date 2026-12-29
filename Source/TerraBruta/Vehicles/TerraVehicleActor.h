@@ -63,6 +63,8 @@ public:
     void MeasureHold(float (&Cm)[4]) const; // distance between what the visible hands and feet close on and the drawn control; negative: nothing to hold
     float ScreenMs() const { return ScreenCount > 0 ? float(1000.0 * ScreenSeconds / ScreenCount) : 0.f; } // average cost of redrawing one screen
 
+    void Stain(float Mud, float Water) { Dirt = Mud; Wet = Water; } // pictures
+    bool InCabView() const { return bCabView; }
     void LookInCab(float Pitch, float Yaw) { if (!bCabView) { OnView(); } CamPitch = Pitch; CamYaw = Yaw; } // pictures and checks
     // TerraVehicleGrading.cpp: automatic levelling of the blade, its state in words for the HUD and the display, and the plane it follows.
     bool IsAutoGrade() const { return Grading.Mode != ETerraGrading::Off; }
@@ -100,6 +102,7 @@ private:
     void BuildScreens();
     void UpdateScreens(float Dt);
     void UpdateTrack(int32 Side, float Travel);
+    void UpdateChain(); // of the bike, over both sprockets
     void UpdateLoad(float Dt);
     void UpdateSurface(float Dt);
     void UpdateSmoke(float Dt);
@@ -146,6 +149,8 @@ private:
 
     FLinearColor PaintColor = FLinearColor(0.f, 0.f, 0.f, 0.f); // alpha 0: the paint of the make
     float TrackDrawn[2] = { 1.e9f, 1.e9f };
+    float ChainSpin = 0.f, ChainDrawn = 1.e9f; // rad, turn of the rear wheel
+    FVector ChainEnd = FVector::ZeroVector;
     float LoadDrawn = -1.f, LoadTimer = 0.f;
     FVector LoadUp = FVector::UpVector;
     float Dirt = 0.12f, Wet = 0.f, SurfaceTimer = 0.f;

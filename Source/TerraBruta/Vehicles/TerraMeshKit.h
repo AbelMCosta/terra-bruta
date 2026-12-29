@@ -27,6 +27,8 @@ public:
     FTerraVehSection Sections[TerraMatCount];
     ETerraMat Mat = ETerraMat::Paint;
     float Turn = 0.f;           // degrees, texture turned on the pieces that follow: breaks up stains that repeat along a beam
+    float Fine = 3.f;           // cm, smallest cell of the baked occlusion; small machines with fine parts want less
+    bool bOnePiece = false;     // what is drawn now shares one variation: letters made of several strokes
     float GroundZ = 0.f;        // height of the part's origin above the ground, for the dirt gradient
 
     // Placement of the pieces that follow; restored when the scope ends.
@@ -92,6 +94,6 @@ private:
     FVector3f WorldNormal(const FVector3f& N) const;
     TArray<int32> Worn; // vertices of the steel section
     uint8 Piece = 0;
-    void NextPiece() { Piece = uint8(Piece * 73 + 41); }
+    void NextPiece() { if (bOnePiece) { return; } Piece = uint8(Piece * 73 + 41); }
     FTerraVehSection& Out() { return Sections[int32(Mat)]; }
 };

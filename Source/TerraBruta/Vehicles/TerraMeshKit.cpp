@@ -563,7 +563,7 @@ void FTerraMesh::Finish()
     FBox Bounds(ForceInit);
     for (const FTerraVehSection& D : Sections) { for (const FVector& P : D.Pos) { Bounds += P; } }
     if (!Bounds.IsValid) { return; }
-    const double Cell = FMath::Max(3.0, Bounds.GetSize().GetMax() / 160.0);
+    const double Cell = FMath::Max(double(Fine), Bounds.GetSize().GetMax() / 160.0);
     const FVector Origin = Bounds.Min - FVector(Cell * 2.0);
     const FIntVector Dim(int32(Bounds.GetSize().X / Cell) + 5, int32(Bounds.GetSize().Y / Cell) + 5, int32(Bounds.GetSize().Z / Cell) + 5);
     TBitArray<> Solid(false, Dim.X * Dim.Y * Dim.Z);

@@ -50,6 +50,17 @@ Terra: cor linear (0,16 0,11 0,07), rugosidade 0,95, normal propria com grao de 
 | M_VehSoil | opaco, duas faces | terra dentro do balde e da caixa. Cor RGB = cor do solo (linear), A = humidade 0..1 (escurece x0,5; rugosidade 0,95 -> 0,4). UV0 em metros. Grumos de 5 a 80 mm: normal forte e, se possivel, deslocamento por World Position Offset <= 2 cm |
 | M_VehSmoke | translucido, unlit, duas faces | fumo do escape em cartoes. Cor RGB = tom, A = opacidade. UV0 0..1 em cada cartao: mascara redonda com ruido animado, Depth Fade 30 cm. Unico UV que nao esta em metros |
 
+### Mota
+
+A mota usa cinco materiais proprios em vez dos das maquinas (`UTerraVehicleMeshes::MotoMaterial`). Criam-se com `build_bike_materials.py`, nesta pasta, que reutiliza `Tools/Editor/build_vehicles.py`. Se um faltar, vale o da maquina e fica um aviso no log.
+
+| Material | Lugar de | Aspeto |
+|---|---|---|
+| M_BikePlastic | Paint | plastico brilhante moldado: parametro `Paint`, verniz, riscos finos e pancadas esbranquicadas |
+| M_BikeWhite | Accent | o mesmo em branco: fundos dos numeros, letras, protecoes do garfo |
+| M_BikeAlloy | Frame | aluminio escovado: quadro, braco, mesas, aros |
+| M_BikeCast | Steel | magnesio fundido escuro: carter e tampas, polido onde a bota toca; corrente |
+| M_BikeAnodised | BrakeLamp | aluminio anodizado bronze: garfo, tampa do deposito, cremalheira |
 Lama agarrada (pneus, guarda-lamas, caixa): secao de malha propria (ETerraMat::Mud) com M_VehSoil; a cor do vertice ja e a cor da lama, por isso tambem aparece com o material de recurso. Vidros laterais do camiao: duas folhas de M_VehGlass a 12 mm, para escurecer.
 
 ## Distancias
@@ -67,5 +78,5 @@ Pela ordem do codigo em TerraVeh::MakePaint; nenhuma imita a pintura de um fabri
 - tangerine: (0.80, 0.20, 0.025)
 - construction amber (camiao): (0.78, 0.38, 0.02)
 - sky blue: (0.07, 0.22, 0.46)
-- violet: (0.26, 0.06, 0.36)
+- violet (mota): (0.105, 0.018, 0.30)
 - forest green (reboque): (0.055, 0.17, 0.07)

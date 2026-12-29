@@ -16,7 +16,7 @@ struct FTerraVehicleMeshSet
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Parts; // same order as FTerraVehicleModel::Parts
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Rams;  // barrel, rod, eye for each ram
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Levers; // same order as FTerraVehicleModel::Levers
-    UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Shoes; // one track shoe with different wear and dirt; empty without tracks
+    UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Shoes; // one track shoe with different wear and dirt, or one piece of the drive chain; empty without either
 };
 
 UCLASS()
@@ -33,6 +33,7 @@ public:
 
     const FTerraVehicleMeshSet& Meshes(ETerraVehicle Type); // finishes the type at once if it is not ready yet
     UMaterialInterface* Material(int32 Slot);               // null only for smoke without its material
+    UMaterialInterface* MotoMaterial(int32 Slot);           // the bike: plastic, aluminium, castings and anodised parts in place of paint and steel
     static int32 SlotOf(const UStaticMesh& Mesh, int32 Index); // mesh kit material of a material slot
 
 protected:
@@ -44,6 +45,7 @@ private:
 
     UPROPERTY() TArray<FTerraVehicleMeshSet> Sets;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Materials;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> MotoMaterials;
     TArray<TSharedPtr<FJob>> Jobs;
     TArray<bool> Looked;
     bool bPreparing = false;

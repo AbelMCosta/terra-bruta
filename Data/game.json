@@ -6,7 +6,7 @@
     "Excavator": { "name": "Escavadora Komatudo 22", "description": "Escava valas e minério.", "price": 52000, "tank_cost": 550 },
     "Truck": { "name": "Camião Vôvô 30T", "description": "Transporta grandes cargas em qualquer terreno.", "price": 48000, "tank_cost": 500 },
     "Compactor": { "name": "Cilindro Bomassa 12", "description": "Endurece o piso das estradas.", "price": 30000, "tank_cost": 300 },
-    "Bike": { "name": "Mota Kawasuja 250", "description": "Para correr na pista.", "price": 6000, "tank_cost": 40 },
+    "Bike": { "name": "Mota Kawasuja 450", "description": "Para correr na pista.", "price": 6000, "tank_cost": 40 },
     "Trailer": { "name": "Reboque Cargaburro", "description": "Atrelado de carga.", "price": 9000, "tank_cost": 0 },
     "Conveyor": { "name": "Tapete transportador", "description": "Recolhe o material na entrada e despeja-o na ponta.", "price": 4000 },
     "Crusher": { "name": "Britadeira", "description": "Transforma rocha em brita.", "price": 22000 },

@@ -1,5 +1,6 @@
 // The motorcycle as a player with a keyboard rides it: keys are fully on or off.
 #include "IVehicle.h"
+#include "Vehicle/BikeGeometry.h"
 #include "Vehicle/VehicleSim.h"
 
 #include <algorithm>
@@ -204,11 +205,63 @@ void Meadow()
     Check(down <= 1 && crashes <= 5, "rides straight over the map without falling");
     Check(sway < 5.f, "without swaying");
 }
+// The drawn wheels never leave their axles, and the drawn tyre stands where the physics has the ground.
+void Axles()
+{
+    float off = 0.f, gap = 0.f;
+    for (float steer = -0.7f; steer < 0.71f; steer += 0.05f)
+        for (float up = -0.09f; up < 0.2101f; up += 0.03f)
+            for (float roll = -0.8f; roll < 0.81f; roll += 0.2f)
+            {
+                const float travel[2] = {up, up};
+                const Vec3 n = veh::RollRight(roll).Rotate({0.f, 0.f, 1.f});
+                const Vec3 ground[2] = {n, n};
+                const bike::Pose p = bike::Place(steer, travel, ground);
+                off = std::max(off, Length(p.fork.ToWorld({bike::kOffset, 0.f, -bike::kLeg}) - p.wheel[0].pos));
+                if (std::fabs(p.slide) > 0.09f / std::cos(bike::kRake) || p.slide > 0.21f) continue; // at a stop the tyre gives
+                // Lowest point of the round tyre against the plane under the thin disc of the physics.
+                const Vec3 disc(0.74f, 0.f, 0.35f + up), a = veh::YawRight(steer).Rotate({0.f, 1.f, 0.f}), b = p.wheel[0].rot.Rotate({0.f, 1.f, 0.f});
+                const float plane = Dot(disc, n) - 0.35f * std::sqrt(1.f - Dot(a, n) * Dot(a, n));
+                const float low = Dot(p.wheel[0].pos, n) - 0.30f * std::sqrt(1.f - Dot(b, n) * Dot(b, n)) - 0.05f;
+                gap = std::max(gap, std::fabs(low - plane));
+            }
+    std::printf("    front wheel off its axle by at most %.3f mm, tyre off the ground by at most %.3f mm\n", off * 1000.f, gap * 1000.f);
+    Check(off < 0.001f, "front wheel on its axle in every position");
+    Check(gap < 0.001f, "front tyre on the ground in every position");
+
+    // The same on the machine itself, ridden over rough ground with full left and right.
+    World w(120.f, 60.f, 0.5f);
+    for (int x = 60; x < 470; ++x)
+        for (int y = 0; y < 241; ++y) w.t->SetHeight(x, y, 40.f + 0.10f * std::sin(x * 0.55f) + 0.04f * std::sin(y * 0.8f + x * 0.2f));
+    auto v = CreateVehicle(EVehicle::DirtBike, *w.p, w.At(8.f, 30.f), 0.f);
+    float front = 0.f, rear = 0.f, steer = 0.f, most = 0.f, least = 0.f;
+    w.Run(10.f, [&](float t) {
+        VehicleInput in;
+        in.throttle = v->Telemetry().speed < 9.f ? 1.f : 0.f;
+        in.steer = t < 2.f ? 0.f : (std::fmod(t, 1.6f) < 0.8f ? 1.f : -1.f);
+        v->SetInput(in);
+        Transform fork, arm, wheel[2];
+        for (const PartPose& p : v->Parts())
+        {
+            if (p.part == EPart::Fork) fork = p.local;
+            if (p.part == EPart::Swingarm) arm = p.local;
+            if (p.part == EPart::Wheel) wheel[p.index] = p.local;
+        }
+        front = std::max(front, Length(fork.ToWorld({bike::kOffset, 0.f, -bike::kLeg}) - wheel[0].pos));
+        rear = std::max(rear, Length(arm.ToWorld({-std::sqrt(0.56f * 0.56f + 0.08f * 0.08f), 0.f, 0.f}) - wheel[1].pos));
+        steer = std::max(steer, std::fabs(std::asin(Clamp(wheel[0].rot.Rotate({1.f, 0.f, 0.f}).y, -1.f, 1.f))));
+        most = std::max(most, wheel[0].pos.z - 0.35f);
+        least = std::min(least, wheel[0].pos.z - 0.35f);
+    });
+    std::printf("    ridden: front %.3f mm, rear %.3f mm off the axle; steering up to %.0f deg, front travel %.0f to %.0f mm\n", front * 1000.f, rear * 1000.f, steer * kDeg, least * 1000.f, most * 1000.f);
+    Check(front < 0.001f && rear < 0.001f, "wheels on their axles while riding");
+    Check(steer > 0.1f && most > 0.03f, "it steered and the fork worked");
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
-    struct { const char* name; void (*run)(); } all[] = {{"slalom", Slalom}, {"water", OutOfWater}, {"meadow", Meadow}};
+    struct { const char* name; void (*run)(); } all[] = {{"axles", Axles}, {"slalom", Slalom}, {"water", OutOfWater}, {"meadow", Meadow}};
     for (const auto& a : all)
     {
         if (argc > 1 && std::string(argv[1]) != a.name) continue;

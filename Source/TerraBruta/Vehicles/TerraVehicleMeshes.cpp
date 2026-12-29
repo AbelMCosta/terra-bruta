@@ -15,12 +15,14 @@ constexpr int32 NumSlots = TerraMatCount + 2; // mesh kit materials, soil load, 
 constexpr int32 ShoeKinds = 6;               // looks of the track shoe, repeated along the chain
 constexpr float Far[2] = { 30.f, 80.f };      // m, where the simpler meshes take over
 constexpr float Cells[2] = { 5.f, 14.f };     // cm
+constexpr float MotoFar[2] = { 12.f, 40.f }, MotoCells[2] = { 1.6f, 5.f }; // the bike is small and made of small parts
 
 struct FLodSet
 {
     TArray<FMeshDescription> Lods;
     TArray<int32> Slots;
     float Radius = 100.f;
+    bool bMoto = false;
 };
 
 // Merges the vertices of a piece that share a cell and face the same way; what collapses disappears.
@@ -113,9 +115,10 @@ FMeshDescription Describe(const TArray<const FTerraMesh*>& Meshes, const TArray<
     return D;
 }
 
-FLodSet MakeLods(const FTerraMesh& Mesh, const FTerraMesh* Detail)
+FLodSet MakeLods(const FTerraMesh& Mesh, const FTerraMesh* Detail, bool bMoto)
 {
     FLodSet R;
+    R.bMoto = bMoto;
     FBox Box(ForceInit);
     for (int32 M = 0; M < TerraMatCount; ++M)
     {
@@ -126,7 +129,7 @@ FLodSet MakeLods(const FTerraMesh& Mesh, const FTerraMesh* Detail)
     TArray<const FTerraMesh*> Near = { &Mesh };
     if (Detail) { Near.Add(Detail); } // bolts and hoses only close up
     R.Lods.Add(Describe(Near, R.Slots));
-    for (float Cell : Cells)
+    for (float Cell : bMoto ? MotoCells : Cells)
     {
         const FTerraMesh Less = Simplify(Mesh, Cell);
         if (Less.NumTriangles() == 0) { break; }
@@ -184,14 +187,20 @@ void UTerraVehicleMeshes::Initialize(FSubsystemCollectionBase& Collection)
         {
             const FTerraVehicleModel& Model = TerraVehicleModel(ETerraVehicle(I));
             TArray<FLodSet> Out;
-            for (const TUniquePtr<FTerraPartMesh>& P : Model.Parts) { Out.Add(MakeLods(P->Mesh, &P->Detail)); }
+            for (const TUniquePtr<FTerraPartMesh>& P : Model.Parts) { Out.Add(MakeLods(P->Mesh, &P->Detail, Model.bMoto)); }
             for (const FTerraRam& R : Model.Rams)
             {
                 FTerraMesh M[3];
-                BuildRam(R, M[0], M[1], M[2]);
-                for (const FTerraMesh& One : M) { Out.Add(MakeLods(One, nullptr)); }
+                switch (R.Style)
+                {
+                case ETerraRam::Shock: TerraParts::Shock(M[0], M[1], M[2]); break;
+                case ETerraRam::Hose: TerraParts::FreeHose(M[0], M[1], M[2]); break;
+                default: BuildRam(R, M[0], M[1], M[2]); break;
+                }
+                if (Model.bMoto) { for (FTerraMesh& One : M) { One.Finish(); } }
+                for (const FTerraMesh& One : M) { Out.Add(MakeLods(One, nullptr, Model.bMoto)); }
             }
-            for (const TUniquePtr<FTerraLever>& L : Model.Levers) { Out.Add(MakeLods(L->Mesh, nullptr)); }
+            for (const TUniquePtr<FTerraLever>& L : Model.Levers) { Out.Add(MakeLods(L->Mesh, nullptr, Model.bMoto)); }
             for (int32 K = 0; Model.Track.bUsed && K < ShoeKinds; ++K)
             {
                 FTerraMesh Shoe = TerraTrackShoe(ETerraVehicle(I));
@@ -200,8 +209,9 @@ void UTerraVehicleMeshes::Initialize(FSubsystemCollectionBase& Collection)
                     for (FVector2D& U : S.UV) { U.X += 0.37 * K; }
                     for (FColor& C : S.Col) { C.A = uint8(K * 73 + 41); }
                 }
-                Out.Add(MakeLods(Shoe, nullptr));
+                Out.Add(MakeLods(Shoe, nullptr, false));
             }
+            if (Model.bMoto) { Out.Add(MakeLods(TerraTrackShoe(ETerraVehicle(I)), nullptr, true)); }
             return Out;
         });
         Jobs.Add(Job);
@@ -225,7 +235,7 @@ void UTerraVehicleMeshes::Tick(float DeltaTime)
     const double Start = FPlatformTime::Seconds();
     auto Spent = [Start] { return float(1000.0 * (FPlatformTime::Seconds() - Start)); };
     bool bLeft = false;
-    for (int32 I = 0; I < NumSlots && Spent() < 3.f; ++I) { Material(I); }
+    for (int32 I = 0; I < NumSlots && Spent() < 3.f; ++I) { Material(I); MotoMaterial(I); }
     for (int32 I = 0; I < Jobs.Num(); ++I)
     {
         if (!Jobs[I]) { continue; }
@@ -291,7 +301,7 @@ bool UTerraVehicleMeshes::Step(int32 Type)
     {
         // Screen size of the part at the distances where the simpler meshes take over (90 degrees wide, 16:9).
         Data->ScreenSize[0].Default = 100.f;
-        for (int32 I = 1; I < Lods.Num(); ++I) { Data->ScreenSize[I].Default = 1.78f * L.Radius / (Far[I - 1] * 100.f); }
+        for (int32 I = 1; I < Lods.Num(); ++I) { Data->ScreenSize[I].Default = 1.78f * L.Radius / ((L.bMoto ? MotoFar : Far)[I - 1] * 100.f); }
     }
     FTerraVehicleMeshSet& Set = Sets[Type];
     (Job->Next < Job->Parts ? Set.Parts : Job->Next < Job->Parts + Job->Rams ? Set.Rams : Job->Next < Job->Parts + Job->Rams + Job->Levers ? Set.Levers : Set.Shoes).Add(Mesh);
@@ -324,4 +334,30 @@ UMaterialInterface* UTerraVehicleMeshes::Material(int32 Slot)
     }
     Materials[Slot] = M;
     return M;
+}
+
+UMaterialInterface* UTerraVehicleMeshes::MotoMaterial(int32 Slot)
+{
+    const TCHAR* Name = nullptr;
+    switch (ETerraMat(Slot))
+    {
+    case ETerraMat::Paint: Name = TEXT("M_BikePlastic"); break;
+    case ETerraMat::Accent: Name = TEXT("M_BikeWhite"); break;
+    case ETerraMat::Frame: Name = TEXT("M_BikeAlloy"); break;
+    case ETerraMat::Steel: Name = TEXT("M_BikeCast"); break;
+    case ETerraMat::BrakeLamp: Name = TEXT("M_BikeAnodised"); break;
+    default: return Material(Slot);
+    }
+    MotoMaterials.SetNum(NumSlots);
+    if (!MotoMaterials[Slot])
+    {
+        const FString Path = FString::Printf(TEXT("/Game/Terra/Vehicles/%s.%s"), Name, Name);
+        MotoMaterials[Slot] = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+        if (!MotoMaterials[Slot])
+        {
+            UE_LOG(LogTerra, Warning, TEXT("Bike material %s is missing; that of the machines is used."), *Path);
+            MotoMaterials[Slot] = Material(Slot);
+        }
+    }
+    return MotoMaterials[Slot];
 }

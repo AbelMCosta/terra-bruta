@@ -17,6 +17,8 @@ struct FTerraPartMesh
     TArray<FVector2f> Side;
 };
 
+enum class ETerraRam : uint8 { Hydraulic, Shock, Hose }; // what is drawn between the two hinges
+
 // Hydraulic cylinder: barrel hinged at A, rod hinged at B, each in the space of its part (metres).
 struct FTerraRam
 {
@@ -33,6 +35,7 @@ struct FTerraRam
     terra::EPart LinkPart = terra::EPart::Chassis;
     bool bBase = false; // the barrel is hinged on Base, not on part A
     terra::EPart Base = terra::EPart::Chassis;
+    ETerraRam Style = ETerraRam::Hydraulic;
 };
 
 struct FTerraLamp
@@ -114,6 +117,7 @@ struct FTerraVehicleModel
     TArray<FTerraLink> Links;
     TArray<FTerraLamp> Lamps;
     FTerraTrack Track;
+    bool bMoto = false;  // the motocross bike: its own materials, finer distance steps, a drive chain on the sprockets
     terra::EPart ExhaustPart = terra::EPart::Chassis;
     FVector3f Gate = FVector3f::ZeroVector; // hinge of part Bed 1 in the bed, m
     FVector3f Exhaust = FVector3f::ZeroVector; // zero = no engine
@@ -144,7 +148,7 @@ float TerraTruckFill(float Depth, float Rise);
 namespace TerraParts
 {
 using terra::EPart;
-enum class ETyre : uint8 { Loader, Truck, Roller, Trailer, Knobbly };
+enum class ETyre : uint8 { Loader, Truck, Roller, Trailer };
 using V2 = FVector2f;
 using V3 = FVector3f;
 
@@ -228,7 +232,13 @@ void BuildExcavator(FTerraVehicleModel& V);
 void BuildTruck(FTerraVehicleModel& V);
 void BuildCompactor(FTerraVehicleModel& V);
 void BuildBike(FTerraVehicleModel& V);
+// TerraPartsBike.cpp: pieces that the actor places by itself.
+constexpr float ChainStep = 0.03175f; // m, one piece of chain: two pitches
+void ChainLink(FTerraMesh& M);
+void Shock(FTerraMesh& Barrel, FTerraMesh& Rod, FTerraMesh& Eye);
+void FreeHose(FTerraMesh& Barrel, FTerraMesh& Rod, FTerraMesh& Eye);
 void FenderLip(FTerraMesh& M, const TArray<FVector3f>& Grid, int32 Columns); // rolled edge along the outer side of a Sheet
+const TCHAR* Strokes(TCHAR C); // plain stroke letters on a grid 4 wide and 6 high
 // Raised make name in plain stroke letters, on the side facing Side (+1 right, -1 left). Centre lies on the surface.
 // Pitch (degrees, up towards +X) follows a sloping arm. Band = half length of a dark plate behind it, 0 for none.
 void Name(FTerraMesh& M, const TCHAR* Text, const V3& Centre, float Side, float Height, float Pitch = 0.f, float Band = 0.f);

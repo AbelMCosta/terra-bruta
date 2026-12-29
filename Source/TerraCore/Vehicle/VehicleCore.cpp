@@ -1,4 +1,5 @@
 // Creation, state, mass, chassis contact, trailer coupling, parts, telemetry and saving.
+#include "Vehicle/BikeGeometry.h"
 #include "Vehicle/VehicleSim.h"
 
 #include <atomic>
@@ -479,6 +480,17 @@ const std::vector<PartPose>& Machine::Parts() const
     add(EPart::Chassis, 0, 0, Transform(), 0.f);
     if (Count == 2) add(EPart::RearFrame, 0, 1, Transform(), 0.f);
 
+    // The bike has a real fork and swingarm: its wheels are drawn on their axles.
+    bike::Pose moto;
+    const bool isBike = S.type == EVehicle::DirtBike;
+    if (isBike)
+    {
+        const float travel[2] = {C[0].e, C[1].e};
+        Vec3 ground[2];
+        for (int i = 0; i < 2; ++i) ground[i] = C[i].on ? m0.rot.Conjugate().Rotate(C[i].n) : Vec3(0.f, 0.f, 1.f);
+        moto = bike::Place(SteerAngle, travel, ground);
+    }
+
     if (S.tracked)
     {
         add(EPart::TrackLeft, 0, 0, Transform(), St.angle[0]);
@@ -493,6 +505,7 @@ const std::vector<PartPose>& Machine::Parts() const
             Transform t;
             t.pos = c.pos + Vec3(0.f, 0.f, C[i].e);
             if (c.steered) t.rot = YawRight(SteerAngle);
+            if (isBike) t = moto.wheel[c.unit];
             add(drum ? EPart::Drum : EPart::Wheel, c.unit, c.body, t, St.angle[c.unit]);
         }
     switch (S.type)
@@ -519,22 +532,10 @@ const std::vector<PartPose>& Machine::Parts() const
     case EVehicle::ArticulatedTruck: add(EPart::Bed, 0, 1, BedPose(), 0.f); break;
     case EVehicle::Trailer: add(EPart::Bed, 0, 0, BedPose(), 0.f); break;
     case EVehicle::DirtBike:
-    {
-        // Fork and bars turn about the steering head, raked 27 degrees; the fork telescopes.
-        Transform head;
-        head.pos = {0.50f, 0.f, 0.92f};
-        head.rot = PitchUp(0.47f) * YawRight(SteerAngle);
-        add(EPart::Handlebar, 0, 0, head, 0.f);
-        Transform slide;
-        slide.pos = {0.f, 0.f, C[0].e * 0.9f};
-        add(EPart::Fork, 0, 0, Compose(head, slide), 0.f);
-        Transform arm;
-        arm.pos = {-0.18f, 0.f, 0.42f};
-        const Vec3 axle = S.contacts[1].pos + Vec3(0.f, 0.f, C[1].e) - arm.pos;
-        arm.rot = PitchUp(std::atan2(-axle.z, -axle.x)); // local -X points at the rear axle
-        add(EPart::Swingarm, 0, 0, arm, 0.f);
+        add(EPart::Handlebar, 0, 0, moto.head, 0.f);
+        add(EPart::Fork, 0, 0, moto.fork, 0.f);
+        add(EPart::Swingarm, 0, 0, moto.arm, 0.f); // local -X points at the rear axle
         break;
-    }
     default: break;
     }
     return PartList;
