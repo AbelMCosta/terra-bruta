@@ -3,6 +3,7 @@
 //   test.exe name     only the tests whose name contains `name`
 #include "IVehicle.h"
 #include "Vehicle/VehicleSim.h"
+#include "Terrain/TerrainGrains.h"
 
 #include <algorithm>
 #include <chrono>
@@ -248,6 +249,31 @@ void AutoGrade()
         }
     std::printf("  %.1f m graded, mean error %.3f m, worst %.3f m\n", end.x - w.At(19.f, 0.f).x, err / std::max(1, n), worst);
     Check(n > 60 && err / n < 0.04f && worst < 0.12f, "auto-grade follows the plane");
+}
+
+// Up a 20 % grade with a cut too thick for the machine: the blade gives way to the load, however far the grade has risen
+// between the tracks and the edge.
+void GradeUp()
+{
+    World w(60.f, 24.f);
+    constexpr float kRise = 0.2f;
+    for (int y = 0; y < w.t->CellsY(); ++y)
+        for (int x = 0; x < w.t->CellsX(); ++x) w.t->SetHeight(x, y, 40.f + kRise * x * 0.25f);
+    const auto field = CreateGrainField(*w.t, 13333, 2);
+    auto v = w.Make(EVehicle::Dozer, 12.f, 12.f);
+    const auto step = [&] { field->Step(kFrame); };
+    w.Run(1.5f, step);
+    VehicleInput in = Drive(1.f);
+    in.autoGrade = true;
+    in.gradeNormal = Normalize(Vec3(-kRise, 0.f, 1.f));
+    in.gradePoint = w.At(12.f, 12.f);
+    in.gradePoint.z -= 0.3f;
+    v->SetInput(in);
+    const float from = v->ModelTransform().pos.x;
+    w.Run(25.f, step);
+    const float way = v->ModelTransform().pos.x - from;
+    std::printf("  %.1f m up the grade in 25 s, tilt %.0f deg\n", way, Tilt(*v));
+    Check(way > 4.9f, "auto-grade gives way to the load uphill too"); // 4.1 to 4.5 m when it was held down
 }
 
 void Loader()
@@ -1286,6 +1312,26 @@ void HungUp()
     Check(gear <= 1 && slip > 0.8f, "holds the lowest gear and reports the slip");
 }
 
+// Uphill the machine rises faster than 1 m/s with the ground: its belly must still rest on a ridge between the wheels.
+void Scrape()
+{
+    World w(110.f, 24.f);
+    for (int y = 0; y < w.t->CellsY(); ++y)
+        for (int x = 0; x < w.t->CellsX(); ++x)
+        {
+            const float px = x * 0.25f, py = std::fabs(y * 0.25f - 12.f);
+            const bool ridge = px > 45.f && std::fmod(px, 12.f) < 2.f && py < 0.6f;
+            w.t->SetHeight(x, y, 40.f + 0.2f * std::max(0.f, px - 30.f) + (ridge ? 0.9f : 0.f));
+        }
+    auto v = w.Make(EVehicle::ArticulatedTruck, 12.f, 12.f);
+    w.Run(1.f);
+    v->SetInput(Drive(1.f));
+    float low = 9.f;
+    w.Run(15.f, [&] { const Vec3 p = v->ModelTransform().pos; low = std::min(low, p.z - w.t->HeightAt(p.x, p.y)); });
+    std::printf("  belly ridge of 0.9 m on a 20 %% climb: up to %.2f m above the wheels' ground\n", -low);
+    Check(low > -0.87f, "the belly rests on the ridge while the machine climbs"); // 0.90 m without
+}
+
 // Meadow slopes and knolls: everything that rolls or crawls, the truck also with a full bed.
 struct Climb { float way, best, slip, tilt, last; };
 Climb Go(EVehicle type, bool full, const std::function<float(float, float)>& shape, float yaw, float seconds, float x0 = 14.f, float pace = 100.f)
@@ -1521,8 +1567,8 @@ void Cost()
 int main(int argc, char** argv)
 {
     const struct { const char* name; void (*run)(); } tests[] = {
-        {"settle", Settle}, {"slope", Slope}, {"speed", Speed}, {"steering", Steering}, {"dozer", Dozer}, {"autograde", AutoGrade},
-        {"loader", Loader}, {"excavator", Excavator}, {"level", LevelHelp}, {"digging", Digging}, {"back", BucketBack}, {"arms", LoaderArms}, {"bikebrake", BikeBrake}, {"truck", Truck}, {"weight", Weight}, {"buried", Buried}, {"hungup", HungUp}, {"tipfull", TipFull}, {"bikeheap", BikeHeap}, {"hills", Hills}, {"haul", Haul}, {"roller", Roller}, {"bike", Bike},
+        {"settle", Settle}, {"slope", Slope}, {"speed", Speed}, {"steering", Steering}, {"dozer", Dozer}, {"autograde", AutoGrade}, {"gradeup", GradeUp},
+        {"loader", Loader}, {"excavator", Excavator}, {"level", LevelHelp}, {"digging", Digging}, {"back", BucketBack}, {"arms", LoaderArms}, {"bikebrake", BikeBrake}, {"truck", Truck}, {"weight", Weight}, {"buried", Buried}, {"hungup", HungUp}, {"scrape", Scrape}, {"tipfull", TipFull}, {"bikeheap", BikeHeap}, {"hills", Hills}, {"haul", Haul}, {"roller", Roller}, {"bike", Bike},
         {"hitch", Hitch}, {"rocks", Rocks}, {"chaos", Chaos}, {"save", SaveRestore}, {"cost", Cost}};
     const auto start = std::chrono::steady_clock::now();
     for (const auto& t : tests)

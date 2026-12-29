@@ -363,9 +363,11 @@ void Machine::Dozer(float dt)
         const bool held = std::fabs(Speed) < 0.3f && In.throttle > 0.3f && Blade.draft > 0.3f * B[0].mass * kGravity;
         if ((MaxSlip > 0.5f || held) && lift < 0.12f && error < 0.05f)
         {
-            // At most half a metre above the ground it stands on: higher, it leaves a ramp behind the blade, climbs it and tips over.
+            // At most half a metre above the ground it stands on, carried forward along the plane: higher, it leaves a ramp
+            // behind the blade, climbs it and tips over.
             const Vec3 back = m.ToWorld({-1.f, 0.f, 0.f});
-            lift = mid.z < T.HeightAt(back.x, back.y) + 0.5f ? 0.12f : 0.f;
+            const float rise = -(n.x * (mid.x - back.x) + n.y * (mid.y - back.y)) / n.z;
+            lift = mid.z < T.HeightAt(back.x, back.y) + rise + 0.5f ? 0.12f : 0.f;
         }
         tilt = Clamp(4.f * Dot(Normalize(b - a), n), -1.f, 1.f) * 1.5f * t.rate[1];
     }

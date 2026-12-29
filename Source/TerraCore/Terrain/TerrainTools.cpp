@@ -290,6 +290,7 @@ EdgeResult Terrain::CutEdge(const EdgeStroke& st)
                 {
                     const float jx = g.origin.x + (j % g.nx) * g.cell - st.currA.x, jy = g.origin.y + (j / g.nx) * g.cell - st.currA.y;
                     if (blocked[j] || sign * (jx * fx + jy * fy) <= (backward ? band : 0.f)) return;
+                    if (best == 0 && g.h[j] >= g.h[dest]) return; // cannot win: spares the look at every machine
                     const int own = rank(j);
                     if (own < best || (own == best && g.h[j] < g.h[dest])) { dest = j; best = own; }
                 });

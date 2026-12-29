@@ -295,11 +295,13 @@ void Machine::ApplyHull(float dt)
         for (size_t i = 0; i < n; ++i)
         {
             const Vec3 p = B[b].model.ToWorld(S.hull[b][i]);
-            const float pen = T.HeightAt(p.x, p.y) - p.z;
+            const float ground = T.HeightAt(p.x, p.y), pen = ground - p.z;
             if (pen <= 0.f) continue;
             const Vec3 v = VelAt(b, p);
-            // Deep in the ground it is lifted out at 1 m/s at most, not shot out like a spring.
-            const float N = Clamp(k * 0.5f * pen - c * 0.5f * v.z, 0.f, std::min(8.f * m * kGravity, mc * std::max(0.f, 1.f - v.z) / dt));
+            // Deep in the ground it is lifted out at 1 m/s at most, not shot out like a spring. Counted from the ground that
+            // it moves over: uphill the machine rises with it.
+            const float out = v.z - (T.HeightAt(p.x + v.x * dt, p.y + v.y * dt) - ground) / dt;
+            const float N = Clamp(k * 0.5f * pen - c * 0.5f * v.z, 0.f, std::min(8.f * m * kGravity, mc * std::max(0.f, 1.f - out) / dt));
             const float sideways = std::sqrt(v.x * v.x + v.y * v.y);
             // Friction limited by what stops the point in one step.
             const float f = std::min(0.55f * N, mc * sideways / dt * 0.3f);
