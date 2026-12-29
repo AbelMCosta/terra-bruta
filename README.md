@@ -25,6 +25,8 @@ O jogo está em desenvolvimento e o nome é provisório.
 </tr>
 </table>
 
+**Terra solta que já não entra nas máquinas.** O chão já não cresce por dentro do cilindro quando lhe cai terra em cima: fica menos levantado e sai dali mais depressa. A mota tem agora a mesma proteção.
+
 Também entraram roupa nova para as personagens, portas de cabina que se abrem, sons novos e a escolha das teclas.
 
 ## Como se joga

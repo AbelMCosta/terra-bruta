@@ -95,11 +95,11 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - `test_terrain` e `test_vehicle` não foram repetidos hoje; passaram a 28/12.
 - Segurança em rede: ainda não há rede.
 
-## Estado em 29/12/2026, 06:25
+## Estado em 29/12/2026, à noite
 
 - **2 (fecho do jogo):** passo de luz em paralelo desligado; 21 minutos de teste sem fechos. Repetir com cada versão grande.
 - **3 e 4 (jogos guardados):** feito. A gravação automática para o jogo 23 ms (antes 126 a 189): o terreno é copiado e o resto corre noutro processador.
-- **5 (terra à frente da lâmina):** com o trabalho do Josh (ramo `fix/autosave-graos`), `test_blade` passa de 11 falhas para 1: o nivelamento automático já não trepa o monte nem capota, e a terra cai aos poucos. Num monte alto demais a máquina para e empurra: corta-se às fatias. Com a lâmina forçada para baixo ainda se vira. Falta o mesmo cuidado no cilindro, na mota e no reboque.
+- **5 (terra à frente da lâmina):** com o trabalho do Josh (ramo `fix/autosave-graos`), `test_blade` passa de 11 falhas para 1: o nivelamento automático já não trepa o monte nem capota, e a terra cai aos poucos. Num monte alto demais a máquina para e empurra: corta-se às fatias. Com a lâmina forçada para baixo ainda se vira. O cilindro e a mota também já avisam a terra de onde está o seu corpo (o teste `showered` despeja terra sobre as sete máquinas); o reboque já o fazia.
 - **6 (fluidez):** reflexos a meia resolução. Com chuva e o buldózer: 16,4 a 18 ms; objetivo 16,7.
 - **7 (mota):** escorrega 21 graus no pior caso (limite 25). Quedas em montes íngremes: 13 em 768 (antes 29); falta reduzir.
 - **8 (lama):** um só monte; a verificação automática mede mal e vai ser corrigida.
@@ -109,4 +109,5 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - **12 (primeiros passos):** feito; falta vê-lo jogado do início ao fim.
 - **15 (sons):** no jogo; ninguém os ouviu ainda.
 - **16 (mudar as teclas):** feito: 46 ações, aviso de tecla repetida, repor as de origem; brilho da imagem nas definições. O comando e as alavancas no rato não mudam.
+- **17 (mota de motocross):** feito e no jogo: modelo novo, a roda da frente fica presa à forqueta (menos de 1 mm em toda a volta do guiador). Falta: piloto de pé, altura ao chão (27 cm em vez de 34), abrir um jogo antigo com mota.
 - **21 (compilar de novo):** corrigido com `bUseUnity = false`.

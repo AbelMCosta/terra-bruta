@@ -150,7 +150,7 @@ void Machine::TouchSoil()
     Section s;
     if (S.type == EVehicle::Dozer) AddBlade(out);
     else if (S.type == EVehicle::ArticulatedTruck) AddTruck(out);
-    else if (!Shell(s)) return;
+    else if (!Shell(s)) {} // roller, bike: no tool, but a body that soil must not grow into
     else if (bed) AddShell(out, s, S.bed[4] - S.bed[1], 1, false);
     // Full or not depends on the load, not on Room(): an empty bucket whose mouth points outwards stays open.
     else AddShell(out, s, S.type == EVehicle::WheelLoader ? 2.72f : 1.18f, 4, St.load.Total() > 0.95f * S.tool.capacity);
@@ -169,6 +169,16 @@ void Machine::TouchSoil()
         p.inner = {};
         p.body = true;
     }
+    if (S.type == EVehicle::DirtBike) // its boxes end above the wheels, which would be lifted out of a fall of soil
+        for (const ContactSpec& w : S.contacts)
+        {
+            if (out.n >= Plates::kMost) break;
+            ToolPart& p = out.part[out.n++];
+            p.half = {0.7f * w.radius, 0.5f * w.width, w.radius - 0.05f};
+            p.pose = {B[w.body].model.ToWorld(w.pos), B[w.body].model.rot};
+            p.inner = {};
+            p.body = true;
+        }
     MoveTool(T, this, out.part, out.n);
 }
 

@@ -4,6 +4,7 @@
 #include "IVehicle.h"
 #include "Vehicle/VehicleSim.h"
 #include "Terrain/TerrainGrains.h"
+#include "Terrain/ToolSurfaces.h"
 
 #include <algorithm>
 #include <chrono>
@@ -1286,6 +1287,66 @@ void Buried()
     }
 }
 
+// Loose soil falls on and beside every machine: it must not grow into the body, lift the machine or hold it for good.
+void Showered()
+{
+    // Without grains (only by the console, for tests) a pour is ground at once, also inside a machine: not covered here.
+    if (!HasGrains(*World(8.f, 8.f).t)) { std::printf("  only with grains, as in the game\n"); return; }
+    for (int k = 0; k < int(EVehicle::Count); ++k)
+        for (float side : {0.f, 1.2f})
+        {
+            const veh::Spec& s = veh::GetSpec(EVehicle(k));
+            World w(48.f, 32.f, 0.9f);
+            auto v = w.Make(EVehicle(k), 20.f, 16.f);
+            w.Run(2.f);
+            const Vec3 a = v->ModelTransform().pos;
+            const float flat = w.At(4.f, 4.f).z;
+            float was = a.z, fast = 0.f, high = 0.f, lean = 0.f, inside = 0.f, parked = 0.f, sunk = 0.f;
+            const auto watch = [&]
+            {
+                const Transform m = v->ModelTransform();
+                fast = std::max(fast, (m.pos.z - was) / kFrame);
+                was = m.pos.z;
+                high = std::max(high, m.pos.z - a.z);
+                lean = std::max(lean, Tilt(*v));
+                if (lean > 45.f) return; // lies on its side: the boxes below no longer say what is under it
+                for (const veh::BoxSpec& b : s.boxes)
+                {
+                    if (b.body != 0) continue;
+                    const Vec3 c = m.ToWorld(b.centre - Vec3(0.f, 0.f, b.half.z));
+                    if (c.z - flat < 0.2f) continue;
+                    // The boxes of tracks reach to the ground: they sink into loose soil, which is not soil in the body.
+                    float& deep = b.centre.z - b.half.z < 0.08f ? sunk : inside;
+                    deep = std::max(deep, w.t->HeightAt(c.x, c.y) - c.z);
+                }
+            };
+            for (int i = 0; i < 12; ++i)
+            {
+                SoilLoad heap;
+                heap.volume[int(ESoil::Topsoil)] = k == int(EVehicle::DirtBike) ? 0.12f : 0.5f;
+                heap.moisture = 0.2f;
+                const float along = (i % 4 - 1.5f) * (k == int(EVehicle::DirtBike) ? 0.4f : 0.9f);
+                PourSoil(*w.t, a + Vec3(along, side * (k == int(EVehicle::DirtBike) ? 0.6f : 1.4f), 3.2f), 0.4f, {0.f, 0.f, -2.f}, heap);
+                w.Run(0.5f, watch);
+            }
+            w.Run(3.f, watch);
+            parked = inside;
+            inside = 0.f;
+            float moved = 99.f;
+            if (EVehicle(k) != EVehicle::Trailer && lean < 45.f)
+            {
+                const Vec3 b = v->ModelTransform().pos;
+                v->SetInput(Drive(1.f));
+                w.Run(5.f, watch);
+                moved = Length(v->ModelTransform().pos - b);
+            }
+            std::printf("  %-9s %s: ground %.2f m into the parked body, %.2f m while driving off, tracks sunk %.2f m, lifted %.2f m at up to %.1f m/s, lean %.0f deg, then drove %.1f m\n", kNames[k], side > 0.f ? "beside" : "on top", parked, inside, sunk, high, fast, lean, moved);
+            Check(parked < 0.08f, "soil does not grow into the body");
+            Check(sunk < 0.20f, "its tracks sink no deeper than loose soil lets them");
+            Check(fast < 1.5f && high < 0.45f, "it does not throw the machine up");
+            Check(moved > 2.f, "and the machine drives out of it");
+        }
+}
 // A truck hung up on its belly with every wheel in the air: the wheels race, the box must stay low and slip must show.
 void HungUp()
 {
@@ -1568,7 +1629,7 @@ int main(int argc, char** argv)
 {
     const struct { const char* name; void (*run)(); } tests[] = {
         {"settle", Settle}, {"slope", Slope}, {"speed", Speed}, {"steering", Steering}, {"dozer", Dozer}, {"autograde", AutoGrade}, {"gradeup", GradeUp},
-        {"loader", Loader}, {"excavator", Excavator}, {"level", LevelHelp}, {"digging", Digging}, {"back", BucketBack}, {"arms", LoaderArms}, {"bikebrake", BikeBrake}, {"truck", Truck}, {"weight", Weight}, {"buried", Buried}, {"hungup", HungUp}, {"scrape", Scrape}, {"tipfull", TipFull}, {"bikeheap", BikeHeap}, {"hills", Hills}, {"haul", Haul}, {"roller", Roller}, {"bike", Bike},
+        {"loader", Loader}, {"excavator", Excavator}, {"level", LevelHelp}, {"digging", Digging}, {"back", BucketBack}, {"arms", LoaderArms}, {"bikebrake", BikeBrake}, {"truck", Truck}, {"weight", Weight}, {"buried", Buried}, {"showered", Showered}, {"hungup", HungUp}, {"scrape", Scrape}, {"tipfull", TipFull}, {"bikeheap", BikeHeap}, {"hills", Hills}, {"haul", Haul}, {"roller", Roller}, {"bike", Bike},
         {"hitch", Hitch}, {"rocks", Rocks}, {"chaos", Chaos}, {"save", SaveRestore}, {"cost", Cost}};
     const auto start = std::chrono::steady_clock::now();
     for (const auto& t : tests)

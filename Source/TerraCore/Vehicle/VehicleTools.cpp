@@ -612,7 +612,7 @@ void Machine::Tools(float dt)
     case EVehicle::Excavator: ExcavatorTool(dt); break;
     case EVehicle::ArticulatedTruck:
     case EVehicle::Trailer: Bed(dt); break;
-    default: return;
+    default: TouchSoil(); return; // no tool, but soil must know of the body
     }
     float use = 0.f, busy = 0.f;
     for (int i = 0; i < 4; ++i)
