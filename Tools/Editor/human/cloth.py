@@ -583,6 +583,49 @@ def reshape(body, who, size):
                 y = seat_line + (y - seat_line) * (1 - 0.24 * band)
             q = (q[0] * (1 - 0.07 * band), y, q[2])
         body.P[i] = q
+    def front(z, half):  # how far forward the middle of the trunk reaches at this height
+        ring = [p[1] for i, p in enumerate(body.P) if not body.arm[i] and abs(p[0]) < half and abs(p[2] - z) < 1.2]
+        return max(ring) if ring else None
+
+    def press(z0, z1, limit, half):
+        for i, p in enumerate(body.P):
+            if body.arm[i] or not (z0 < p[2] < z1) or abs(p[0]) > half:
+                continue
+            most = limit(p[2])
+            if most is not None and p[1] > most:
+                w = smooth(z0, z0 + 4.0, p[2]) * (1 - smooth(z1 - 4.0, z1, p[2])) * (1 - smooth(half - 4.0, half, abs(p[0])))
+                body.P[i] = (p[0], p[1] - (p[1] - most) * w, p[2])
+
+    if who[0] == "M":  # a man's chest is flat: it runs straight from the lower ribs to the collarbones
+        top = J["upperarm_l"][2]
+        lo, hi = top - 28.0, top - 3.0
+        ya, yb = front(lo, 3.0), front(hi, 3.0)
+        before = list(body.P)
+        press(lo, hi + 2.0, lambda z: ya + (yb - ya) * (z - lo) / (hi - lo) + 0.6, 21.0)
+        unreal.log("MHPROBE flat %s%d: lower %.1f upper %.1f, %d vertices moved, at most %.1f" % (who, size, ya, yb,
+                   sum(1 for p, q in zip(before, body.P) if p != q), max(math.dist(p, q) for p, q in zip(before, body.P))))
+    if who[0] == "M":  # no nipples or muscle edges for the cloth to trace
+        top, mid = J["upperarm_l"][2], J["spine_03"][1]
+        part = [(i, smooth(top - 34.0, top - 26.0, p[2]) * (1 - smooth(top - 8.0, top - 2.0, p[2])) * (1 - smooth(15.0, 20.0, abs(p[0]))) * smooth(mid, mid + 5.0, p[1]))
+                for i, p in enumerate(body.P) if not body.arm[i]]
+        part = [(i, w) for i, w in part if w > 0 and body.nb[i]]
+        for _ in range(30):
+            new = []
+            for i, w in part:
+                nb = body.nb[i]
+                mean = tuple(sum(body.P[j][k] for j in nb) / len(nb) for k in range(3))
+                new.append((i, add(body.P[i], mul(sub(mean, body.P[i]), 0.6 * w))))
+            for i, q in new:
+                body.P[i] = q
+    if size == 2:  # a belly goes in under the belt, without a second fold below it
+        za, zb = crotch + 3.0, waist + 3.0
+        ya, yb = front(za, 4.0), front(waist - 2.0, 4.0)
+        press(za, zb, lambda z: ya + (yb - ya) * min(max((z - za) / (waist - 2.0 - za), 0.0), 1.0) + 0.3, 24.0)
+    # Work trousers: between the legs nothing stands forward of the thighs beside it.
+    def thighs(z):
+        ring = [p[1] for i, p in enumerate(body.P) if not body.arm[i] and 7.0 < abs(p[0]) < 12.0 and abs(p[2] - z) < 1.5]
+        return max(ring) - 0.6 if ring else None
+    press(crotch - 6.0, waist - 2.0, thighs, 11.0)
     body.N = [mul(n, -1) if body.flip else n for n in normals(body.P, body.T)]
     body.cache = {}
 
@@ -608,7 +651,7 @@ def build(who, size):
             o -= 0.65 * near(p, J["upperarm_" + s_], 17.0)  # the shoulders stay the body's own
             o += folds(p, J["upperarm_" + s_], 11.0, 0.35, 2.0) if p[2] < J["upperarm_" + s_][2] - 5 else 0.0  # armpit
         for e in elbow:
-            o += folds(p, e, 12.0, 0.8, 1.9) + 0.25 * near(p, e, 12.0)
+            o += folds(p, e, 12.0, 0.45, 1.1) + 0.25 * near(p, e, 12.0)  # wider than the triangles, or they show
         # Blousing above the belt.
         k = smooth(WZ, WZ + 4, p[2]) * (1 - smooth(WZ + 7, WZ + 15, p[2]))
         if abs(p[0]) < 24:
@@ -618,7 +661,7 @@ def build(who, size):
 
     def trouser_off(p, n):
         leg = 1 - smooth(WZ - 22, WZ - 8, p[2])
-        o = 0.85 + 0.35 * leg + 0.15 * noise(p, 0.13) + 1.35 * smooth(WZ - 11, WZ - 3, p[2])  # the waistband lies outside the tucked shirt
+        o = 0.85 + 0.35 * leg + 0.15 * noise(p, 0.13) + 1.15 * smooth(WZ - 18, WZ - 3, p[2])  # the waistband lies outside the tucked shirt
         return max(o, 0.45)
 
     out = []
@@ -644,6 +687,8 @@ def build(who, size):
     out.append(garment(b, arm, [lambda p: armpos(p) - (cut - 2.0), lambda p: 0.5 - b.wrist(p)], 0, lambda p, n: 0.05, rim=0, slot="arms"))
     # The hands at rest hang below the waist: the shirt field above must not take the legs with them.
     collar_band(b, shirt)
+    if who[0] == "M":  # hangs from the widest part of the chest instead of following it in under each side
+        hang(b, shirt, 0.15)
     out.append(shirt)
     cut_at = KN + 7.0  # where shorts end
     upper = garment(b, notarm, [lambda p: WZ - p[2], lambda p: p[2] - cut_at], 12, trouser_off, rim=0, slot="trousers")
@@ -666,7 +711,7 @@ def build(who, size):
     def vneck(p):
         if p[1] < J["neck_01"][1] + 2:
             return 1.0
-        return (b.neck - 15 + abs(p[0]) * 1.9) - p[2]
+        return (b.neck - 9 + abs(p[0]) * 1.9) - p[2]
     # The armhole is cut by distance alone: cutting along the arm bones' triangles left a torn edge.
     vest = garment(b, lambda i: not b.arm[i] or b.P[i][2] > J["upperarm_l"][2] - 12, [
         lambda p: (b.collar(p) - 0.8) - p[2],
@@ -676,7 +721,7 @@ def build(who, size):
         lambda p: ux + 4.0 - 5.5 * smooth(uz - 18, uz - 7, p[2]) - abs(p[0]) if p[2] > uz - 18 else 1.0,
         vneck], 8,  # smoothed like the shirt, so that it always lies over it
         lambda p, n: shirt_off(p, n) + 1.5 - 0.8 * smooth(uz - 10, uz - 2, p[2]), rim=0.6, slot="vest")
-    hang(b, vest, 0.3 if who[0] == "M" else 0.16)
+    hang(b, vest, 0.15 if who[0] == "M" else 0.16)
     hem(b, vest, 0.45)
     out.append(vest)
     return b, out
@@ -750,12 +795,12 @@ return c;
     r = custom(NOISE + "float r = %f + (H::n(P * 0.8) - 0.5) * 0.18;\n%s\nreturn r;" % (rough, ROUGH.get(name, "")), inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     assert lib.connect_material_property(r, "", MP.MP_ROUGHNESS)
     assert lib.connect_material_property(node("Constant", r=spec), "", MP.MP_SPECULAR)
-    if chest:  # the wearer's own eyes, looking down, see past the chest: its front is pressed back; the shadow keeps it
+    if chest:  # (chest: how far behind the mesh middle the front goes, cm) the wearer's own eyes, looking down, see past the chest: its front is pressed back; the shadow keeps it
         own = node("ScalarParameter", parameter_name="OwnView", default_value=0.0)
         ahead = node("VectorParameter", parameter_name="OwnForward", default_value=unreal.LinearColor(0.0, 0.0, 0.0, 0.0))
         flat = node("ComponentMask", r=True, g=True, b=True, a=False)
         lib.connect_material_expressions(ahead, "", flat, "")
-        press = custom("return -F * (Own * max(P.y + 3.0, 0.0) * smoothstep(Waist + 1.0, Waist + 14.0, P.z));",
+        press = custom("return -F * (Own * max(P.y + %.1f, 0.0) * smoothstep(Waist + 4.0, Waist + 44.0, P.z));" % chest,
                        [("P", pos), ("Waist", waist), ("Own", own), ("F", flat)], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
         sw = node("ShadowReplace")
         assert lib.connect_material_expressions(press, "", sw, "Default")
@@ -770,7 +815,7 @@ return c;
 STRIPE = "float s = max(step(abs(P.z - Waist - 6.0), 2.4), step(abs(P.z - Waist - 14.0), 2.4)); s = max(s, step(abs(abs(P.x) - 10.5), 1.5) * step(Waist + 14.0, P.z));"
 ROUGH = {"M_Cloth_Vest": STRIPE + " r = lerp(r, 0.28, s);"}
 MATS = {
-    "shirt": material("M_Cloth_Shirt", (0.035, 0.048, 0.072), 0.85, 3.5, chest=True, code=
+    "shirt": material("M_Cloth_Shirt", (0.035, 0.048, 0.072), 0.85, 3.5, chest=7.5, code=
                       "c *= 1.0 - 0.35 * step(abs(P.x), 0.25) * step(0, P.y); c *= 1.0 - 0.6 * step(length(float2(P.x, fmod(P.z, 9.0) - 4.5)), 0.6) * step(0, P.y);"),
     "sleeve": material("M_Cloth_Sleeve", (0.035, 0.048, 0.072), 0.85, 3.5),
     "arms": unreal.load_asset(DIR + "/M_Human_Body"),
@@ -778,7 +823,7 @@ MATS = {
     "shin": material("M_Cloth_Shin", (0.055, 0.050, 0.038), 0.9, 2.6),
     "trousers": material("M_Cloth_Trousers", (0.055, 0.050, 0.038), 0.9, 2.6,
                          "c *= 1.0 - 0.25 * step(abs(P.x), 0.3) * step(Waist - 20.0, P.z);"),
-    "vest": material("M_Cloth_Vest", (0.85, 0.20, 0.008), 0.7, 3.0, chest=True, code=
+    "vest": material("M_Cloth_Vest", (0.85, 0.20, 0.008), 0.7, 3.0, chest=6.0, code=
                      STRIPE + " c = lerp(c, float3(0.55, 0.57, 0.58), s); c *= 1.0 - 0.7 * step(abs(P.x), 0.35) * step(0, P.y);"),
     "boots": material("M_Cloth_Boots", (0.16, 0.075, 0.022), 0.5, 1.4, "", 0.35),
     "hands": material("M_Cloth_Gloves", (0.32, 0.19, 0.055), 0.75, 1.8, ""),

@@ -60,3 +60,9 @@ Ferramentas (scratchpad da sessao): charshots\chara.ps1 (-Build -Mats -Shots -Ta
 - Causa do "flutuar": PlantMetaFeet repunha as pernas por cima de HoldControls (pes juntos e direitos).
 - Verificado: fita no dozer e na carregadora; test_character 0 falhas; SMOKE, VEHCAB e VEHHOLD (dozer) PASS.
 - Fraco: escavadora e rolo sem fita; a porta nao abre (o corpo atravessa-a ao entrar); uma mao fica solta quando nao ha corrimao ao alcance; salto da tecla para saltar a animacao nao testado.
+## Roupa e porta (2026-12-29)
+- Peito dos homens liso e a camisola cai a direito (reshape + hang em cloth.py); entre as pernas as calcas nao passam a frente das coxas; prega do cotovelo mais larga (sem triangulos).
+- Primeira pessoa: o colete ve-se de frente, com fecho e faixas; a gola sobe mais.
+- A porta das cabines (dozer, carregadora, cilindro, camiao) agora corre para tras 75 cm e nao atravessa os corrimaos (TerraPartsWide.cpp).
+- Os Worker*, materiais e o resto de Content\Terra\Character\Human tem de ser copiados para a copia de jogo (227 ficheiros).
+- Fraco: cinto/prega nos homens pesados ainda se nota; visto de cima em 1a pessoa ve-se o buraco da gola; porta nao fotografada no cilindro nem no camiao.

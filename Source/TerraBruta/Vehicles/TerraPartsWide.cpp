@@ -115,8 +115,10 @@ FTerraMesh& HingedDoor(FTerraVehicleModel& V, EPart Frame, const V3& Pivot, floa
 
 TArray<V3> WideCab(FTerraVehicleModel& V, FTerraMesh& M, FTerraMesh& D, const FWideCab& C)
 {
-    const V3 Hinge(C.Front - 0.452f, -C.Half - 0.045f, C.Floor);
-    FTerraMesh& Door = HingedDoor(V, EPart::Chassis, Hinge, 88.f);
+    // The door slides back along the cab, clear of the ladder's hand rails: a turn about a point 50 m to the side is, over
+    // its 75 cm of travel, a straight line that moves 3 cm outwards.
+    const V3 Hinge(0.5f * (C.Rear + C.Front - 0.31f) + 2.f, -C.Half - 50.f, C.Floor);
+    FTerraMesh& Door = HingedDoor(V, EPart::Chassis, Hinge, 0.859f);
     const FTerraMesh::FScope Hung(Door, -Hinge);
     TArray<V3> Holds;
     const float Rise = C.Top - C.Waist, Xq = C.Front - 0.44f; // front edge of the door

@@ -103,8 +103,9 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - **6 (fluidez):** reflexos a meia resolução. Com chuva e o buldózer: 16,4 a 18 ms; objetivo 16,7.
 - **7 (mota):** escorrega 21 graus no pior caso (limite 25). Quedas em montes íngremes: 13 em 768 (antes 29); falta reduzir.
 - **8 (lama):** um só monte; a verificação automática mede mal e vai ser corrigida.
-- **9 e 10 (portas e roupa):** a meio, em `Rascunhos/personagem`.
-- **11 (água que escava):** começado.
+- **9 (porta e corrimãos):** feito: a porta da cabina desliza para trás. Falta vê-la no cilindro e no camião.
+- **10 (roupa):** feita nas dez pessoas. Falta: buraco da gola visto por quem conduz a olhar para baixo; dobra por baixo do cinto nos corpos largos.
+- **11 (água que escava):** a física está no projeto (canal, bancos que caem, solo arrastado e depositado); 2 verificações ainda falham e há passos isolados de 6,5 ms. Só o terreno mexido se desgasta. Falta o aspeto e o teste no jogo; ainda não está no atalho.
 - **12 (primeiros passos):** feito; falta vê-lo jogado do início ao fim.
 - **15 (sons):** no jogo; ninguém os ouviu ainda.
 - **16 (mudar as teclas):** feito: 46 ações, aviso de tecla repetida, repor as de origem; brilho da imagem nas definições. O comando e as alavancas no rato não mudam.
