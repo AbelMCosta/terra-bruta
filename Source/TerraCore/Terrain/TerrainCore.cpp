@@ -85,6 +85,12 @@ void Terrain::ResetRuntime()
     hydroCursor = waterCursor = 0;
 }
 
+float Terrain::RoomUnder(int i) const
+{
+    const float under = grains ? grains->Under(g.origin.x + (i % g.nx) * g.cell, g.origin.y + (i / g.nx) * g.cell) : 1e9f;
+    return under > 1e8f ? 1e9f : under - g.h[i];
+}
+
 int Terrain::CellAt(float x, float y) const
 {
     const int cx = static_cast<int>(Clamp((x - g.origin.x) / g.cell + 0.5f, 0.f, float(g.nx - 1)));

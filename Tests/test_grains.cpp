@@ -495,10 +495,115 @@ static void TestMachine()
     }
 }
 
+// The autosave comes in the middle of the work: it may write the grains as ground, but must leave them alone.
+static void TestSave()
+{
+    std::printf("Saving while a blade pushes and soil is poured into a puddle\n");
+    struct Work
+    {
+        Terrain t;
+        float x = -4.f, last;
+        const float z0;
+        static TerrainConfig Flat() { TerrainConfig c; c.cellsX = c.cellsY = 97; c.flat = true; return c; }
+        Work() : t(Flat()), last(0.f), z0(t.HeightAt(0, 0))
+        {
+            Grid& d = t.Data();
+            for (int i = 0; i < d.nx * d.ny; ++i) { d.col[i].bankSoil[0] = uint8_t(i % d.nx > 48 ? ESoil::Sand : ESoil::Topsoil); d.moisture[i] = 0.2f; t.Refresh(i); }
+            last = z0 + 0.1f;
+            t.AddWater(Vec3(0.f, 5.5f, z0), 2.f, 1.5f);
+            EnableGrains(t, 12000, 4);
+        }
+        void Run(int substeps)
+        {
+            SoilLoad l; l.volume[int(ESoil::Clay)] = 0.012f; l.volume[int(ESoil::Gravel)] = 0.004f; l.moisture = 0.4f;
+            for (int k = 0; k < substeps; ++k)
+            {
+                const float to = x + 1.f / 120.f, z = z0 - 0.2f * std::min(1.f, (to + 4.f) / 0.6f);
+                EdgeStroke st;
+                st.prevA = Vec3(x, -1.5f, last); st.prevB = Vec3(x, 1.5f, last);
+                st.currA = Vec3(to, -1.5f, z); st.currB = Vec3(to, 1.5f, z);
+                st.facing = Vec3(1, 0, 0); st.faceHeight = 1.f;
+                Transform pose; pose.pos = Vec3(to - 0.05f, 0.f, z + 0.5f);
+                const ToolPart plate{Vec3(0.05f, 1.5f, 0.5f), pose, Vec3(1, 0, 0)};
+                MoveTool(t, this, &plate, 1);
+                t.CutEdge(st);
+                x = to; last = z;
+                if (k % 2 == 0) t.Step(1.f / 60.f);
+                else PourSoil(t, Vec3(0.f, 5.5f, z0 + 1.6f), 0.4f, Vec3(), l); // still on its way when the save comes
+            }
+        }
+        bool Same(Work& o)
+        {
+            Grid &a = t.Data(), &b = o.t.Data();
+            const auto eq = [](const auto& p, const auto& q) { return p.size() == q.size() && (p.empty() || std::memcmp(p.data(), q.data(), p.size() * sizeof(p[0])) == 0); };
+            const std::vector<Grain> &g = t.grains->Grains(), &h = o.t.grains->Grains();
+            bool same = eq(a.col, b.col) && eq(a.h, b.h) && eq(a.comp, b.comp) && eq(a.moisture, b.moisture) && eq(a.water, b.water) && eq(a.grass, b.grass) && eq(a.touched, b.touched)
+                && t.WaterLost() == o.t.WaterLost() && g.size() == h.size();
+            for (size_t i = 0; same && i < g.size(); ++i) same = g[i].id == h[i].id && Length(g[i].pos - h[i].pos) == 0.f && Length(g[i].vel - h[i].vel) == 0.f;
+            return same;
+        }
+    };
+    Work saved, still, merged;
+    for (Work* w : {&saved, &still, &merged}) w->Run(480);
+    Check(saved.Same(still), "two worlds with the same work are the same");
+    const size_t loose = saved.t.grains->Grains().size();
+    const double mass = saved.t.TotalMass();
+    std::vector<int> dirty;
+    for (Work* w : {&saved, &still}) w->t.ConsumeDirtyChunks(dirty);
+    std::vector<uint8_t> file, again, old;
+    saved.t.Save(file);
+    saved.t.Save(again);
+    saved.t.ConsumeDirtyChunks(dirty);
+    std::printf("  %zu grains before, %zu after, %.1f KB\n", loose, saved.t.grains->Grains().size(), file.size() / 1024.0);
+    Check(loose > 1000 && saved.t.grains->Grains().size() == loose, "the grains stay loose");
+    Check(saved.Same(still) && dirty.empty(), "nothing in the world moves, nothing is drawn again");
+    Check(file == again, "saved twice, the same file");
+    merged.t.grains->MergeAll();
+    merged.t.Save(old);
+    Check(file == old, "the file holds all soil as ground at rest");
+    for (Work* w : {&saved, &still}) w->Run(240);
+    Check(saved.Same(still), "the work goes on as if there had been no save");
+    Terrain back(Work::Flat());
+    Check(back.Load(file.data(), file.size()), "the file loads");
+    std::printf("  mass %.4f kg off after loading\n", back.TotalMass() - mass);
+    Check(std::fabs(back.TotalMass() - mass) < 1.0, "no soil is made or lost");
+}
+
+static void TestParked()
+{
+    std::printf("A heap comes to rest round a machine that stands in it\n");
+    TerrainConfig c; c.cellsX = c.cellsY = 65; c.flat = true;
+    Terrain t(c);
+    EnableGrains(t, 12000, 4);
+    const double before = t.TotalMass();
+    const float z0 = t.HeightAt(0, 0), gap = 0.1f;
+    Transform pose; pose.pos = Vec3(0.f, 0.f, z0 + gap + 0.45f);
+    const ToolPart body{Vec3(1.7f, 1.2f, 0.45f), pose, Vec3(), true};
+    SoilLoad l; l.volume[int(ESoil::Sand)] = 0.04f; l.moisture = 0.05f;
+    const auto inside = [&] { float h = -1e9f; for (float x = -1.7f; x < 1.75f; x += 0.1f) for (float y = -1.2f; y < 1.25f; y += 0.1f) h = std::max(h, t.HeightAt(x, y) - z0); return h; };
+    float most = 0.f;
+    size_t loose = 0;
+    for (int k = 0; k < 900; ++k)
+    {
+        MoveTool(t, &body, &body, 1);
+        if (k < 120) PourSoil(t, Vec3(0.f, 0.f, z0 + 2.f), 0.6f, Vec3(), l);
+        t.Step(kFrame);
+        loose = std::max(loose, t.grains->Grains().size());
+        most = std::max(most, inside());
+    }
+    const size_t kept = t.grains->Grains().size();
+    for (int k = 0; k < 900; ++k) t.Step(kFrame);
+    std::printf("  %zu grains at most, %zu while it stands there, %zu once it is gone; ground %.2f m up under it, %.2f m after; mass %+.4f kg\n", loose, kept, t.grains->Grains().size(), most, inside(), t.TotalMass() - before - 120.0 * l.Mass());
+    Check(loose > 1000 && most < gap + 0.08f, "the ground does not rise into the machine"); // 0.08 m: as a clod under a track
+    Check(kept < loose, "soil beside it becomes ground");
+    Check(t.grains->Grains().empty() && inside() > 0.5f, "once it is gone the heap becomes ground");
+    Check(std::fabs(t.TotalMass() - before - 120.0 * l.Mass()) < 1.0, "no soil is made or lost");
+}
+
 int main(int argc, char** argv)
 {
     void (*const tests[])() = {TestRepose, TestColumn, TestBlade, TestHill, TestBucket, TestFast,
-        [] { const uint64_t a = Digest(1), b = Digest(3), c = Digest(8); Check(a == b && b == c, "same grains with 1, 3 and 8 threads"); }, TestTiming, TestDump, TestMachine, TestRoom, TestPour};
+        [] { const uint64_t a = Digest(1), b = Digest(3), c = Digest(8); Check(a == b && b == c, "same grains with 1, 3 and 8 threads"); }, TestTiming, TestDump, TestMachine, TestRoom, TestPour, TestSave, TestParked};
     const int only = argc > 1 ? std::atoi(argv[1]) : -1;
     for (int i = 0; i < int(sizeof(tests) / sizeof(tests[0])); ++i) if (only < 0 || only == i) { tests[i](); std::fflush(stdout); }
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);

@@ -16,14 +16,15 @@ constexpr float kTruckLength = 4.6f; // m, mean length of the load
 
 struct Plates
 {
+    static constexpr int kMost = 32;
     const Transform& space;
-    ToolPart part[24];
+    ToolPart part[kMost];
     int n = 0;
 
     // A plate whose working face has its middle at `mid`; it lies in the local XY plane of `rot`.
     void Add(const Vec3& mid, const Quat& rot, float halfX, float halfY, float side)
     {
-        if (n >= 24) return;
+        if (n >= kMost) return;
         ToolPart& p = part[n++];
         p.half = {halfX, halfY, kThick};
         p.pose.pos = space.ToWorld(mid - rot.Rotate({0.f, 0.f, side}) * kThick);
@@ -39,7 +40,7 @@ struct Plates
     // An upright side plate; `s` is the side of the machine, the soil lies towards the middle.
     void Side(float x0, float x1, float z0, float z1, float y, float s)
     {
-        if (n >= 24 || x1 - x0 < 0.02f || z1 - z0 < 0.02f) return;
+        if (n >= kMost || x1 - x0 < 0.02f || z1 - z0 < 0.02f) return;
         ToolPart& p = part[n++];
         p.half = {0.5f * (x1 - x0), kThick, 0.5f * (z1 - z0)};
         p.pose.pos = space.ToWorld({0.5f * (x0 + x1), s * (y + kThick), 0.5f * (z0 + z1)});
@@ -158,6 +159,15 @@ void Machine::TouchSoil()
         // What does not fit lies on the load and runs off over the rim.
         const float z = BedLevel(), x0 = S.bed[0] - S.tool.pivot.x + 0.5f, x1 = S.bed[3] - S.tool.pivot.x;
         out.Strip({x0, z}, {x1, z}, S.bed[4] - S.bed[1] - 0.1f, 1.f);
+    }
+    for (const BoxSpec& b : S.boxes)
+    {
+        if (out.n >= Plates::kMost) break;
+        ToolPart& p = out.part[out.n++];
+        p.half = b.half;
+        p.pose = {B[b.body].model.ToWorld(b.centre), B[b.body].model.rot};
+        p.inner = {};
+        p.body = true;
     }
     MoveTool(T, this, out.part, out.n);
 }

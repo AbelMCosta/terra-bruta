@@ -66,8 +66,10 @@ void Terrain::CollapseCell(int i)
             if (xx < 0 || yy < 0 || xx >= g.nx || yy >= g.ny) continue;
             const int j = yy * g.nx + xx;
             if (blocked[j]) continue;
-            const float e = h - g.h[j] - f.tanRepose * g.cell * kDiag[k] - stand;
+            float e = h - g.h[j] - f.tanRepose * g.cell * kDiag[k] - stand;
             if (e <= 0.f) continue;
+            // Under a machine it only trickles in, or it would throw the tracks up. Mud flows.
+            if (const float room = soil == int(ESoil::Mud) ? e : std::max(RoomUnder(j), 0.02f); room < e) { e = room; Push(i); }
             to[k] = j;
             excess[k] = e;
             sum += e;

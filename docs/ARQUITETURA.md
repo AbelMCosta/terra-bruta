@@ -181,7 +181,7 @@ lies still, never while soil still lands on it; what touches a tool or lies in a
   a blade deep in a heap meets resistance and the machine slows down or stalls.
 - `Deposit`: falls as grains from `pos`. `Compact`: grains under a tyre or track become ground, so wheels and
   tracks need no new call. At 90 % of the grain limit everything goes through the columns, as without grains.
-- `TotalMass()` includes the grains; `Save()` first turns them into terrain.
+- `TotalMass()` includes the grains; `Save()` and `SaveLater()` write them as terrain and leave the live ones as they are (`LaidDown` in `GrainSim.h`).
 
 - `Sample()`: `compaction` and `looseDepth` count grains lying on the column, so the force model sees the same
   ground strength in both modes. `HeightAt()` does not include grains.
@@ -199,6 +199,11 @@ Rules of the grain solver that keep a pushed heap calm (28 Dec, checked by `Test
   `kSideways` (0.4, earth pressure at rest).
 - An edge carries along only grains above it (`Scrape`). New grains lie inside the soil they came from; a column gives at
   most 0.3 m of soil a step (`LoosenAhead`) and takes back only what fits under the heap that is seen (`MergeHeaps`).
+- Ground does not jump up inside a machine. Tracks rest on `HeightAt()`: a heap that became ground round them threw
+  the dozer up. Machines with a tool give their body to `MoveTool` too (`ToolPart::body`; not roller, bike and
+  trailer). Merging grains and soil laid ahead of a blade stop at its underside (`GrainSim::Under`,
+  `Terrain::RoomUnder`) and go on when it has left; sliding soil only trickles in, except mud, which flows. `Compact`
+  still lifts a track a centimetre at a time.
 
 Vibrating roller (28 Dec, `VibrateSoil` in `ToolSurfaces.h`, called by `Machine::PressSoil`): the weight alone decides how
 deep the drum sinks; the blows of the eccentric only pack, deeper and faster, so more passes never plough the road.

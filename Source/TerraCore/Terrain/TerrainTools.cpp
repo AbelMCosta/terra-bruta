@@ -100,6 +100,7 @@ void Terrain::AddLooseOne(int i, int soil, float eq, float moist)
 {
     if (eq <= 0.f) return;
     Column& c = g.col[i];
+    if (undo) undo->push_back({i, c, g.comp[i], g.moisture[i], g.water[i], g.grass[i], g.touched[i]});
     const float before = LooseSum(c);
     LayLoose(c, soil, eq);
     // Fresh material is loose; a thin sprinkle keeps the firmness of the soil below. Bare rock has none to give.
@@ -282,10 +283,11 @@ EdgeResult Terrain::CutEdge(const EdgeStroke& st)
             const Vec3 near(px + sign * fx * reach, py + sign * fy * reach, 0.f);
             for (int part = 0; part < parts; ++part)
             {
+                bool shut = RoomUnder(dest) <= 0.f;
                 if (parts > 1) ForDisc(near, 1.8f, [&](int j, float)
                 {
                     const float jx = g.origin.x + (j % g.nx) * g.cell - st.currA.x, jy = g.origin.y + (j / g.nx) * g.cell - st.currA.y;
-                    if (!blocked[j] && sign * (jx * fx + jy * fy) > (backward ? band : 0.f) && g.h[j] < g.h[dest]) dest = j;
+                    if (!blocked[j] && sign * (jx * fx + jy * fy) > (backward ? band : 0.f) && (g.h[j] < g.h[dest] || shut) && RoomUnder(j) > 0.f) { dest = j; shut = false; }
                 });
                 AddLoose(dest, m, moist);
                 Refresh(dest);
