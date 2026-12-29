@@ -1,17 +1,94 @@
+![Terra Bruta: um camião articulado despeja terra ao fim da tarde](docs/apresentacao/capa.jpg)
+
 # Terra Bruta
 
-Jogo de máquinas pesadas num terreno totalmente simulado: escavar, empurrar, carregar, despejar e compactar terra de verdade, com solos diferentes, grãos soltos, lama e água. Feito em **Unreal Engine 5.9** e C++. O nome é provisório e o jogo está em desenvolvimento.
+**Um jogo de máquinas pesadas em que a terra é terra a sério.** Escava, empurra, carrega, despeja e compacta um terreno que se desfaz, escorrega, fica em lama e deixa passar a água. Feito em **Unreal Engine 5.9** e C++.
 
-*Heavy machinery sandbox with a fully simulated terrain, made with Unreal Engine 5.9 and C++. Work in progress; help is welcome, in Portuguese or English. See [CONTRIBUTING.md](CONTRIBUTING.md).*
+O jogo está em desenvolvimento e o nome é provisório.
 
-## O que já existe
+*A heavy machinery sandbox where the ground really behaves like soil, made with Unreal Engine 5.9 and C++. Work in progress; help is welcome, in Portuguese or English. See [CONTRIBUTING.md](CONTRIBUTING.md).*
 
-- Terreno que se escava, empilha, desaba e compacta, com humidade e vários tipos de solo.
-- Seis veículos: buldózer, pá carregadora, escavadora, camião articulado, cilindro e mota. Há também um reboque.
-- Personagem a pé, que sobe para as máquinas e as conduz.
-- Missões, loja, estacas de nível e gravação do jogo.
-- Quatro línguas: português, inglês, francês e espanhol.
+[Novidades](#novidades) · [Máquinas](#as-máquinas) · [Terra](#a-terra) · [Água](#a-água) · [Pessoas](#as-pessoas) · [Paisagens](#as-paisagens) · [Como ajudar](#como-ajudar)
 
+## Novidades
+
+### 29 de dezembro de 2026
+
+<table>
+<tr>
+<td width="50%"><img src="docs/apresentacao/mota_curva.jpg" alt="Mota de motocross numa curva"><br><b>Mota de motocross nova.</b> Modelada de raiz, com suspensão, corrente e travões que mexem. A roda da frente já não sai da forqueta quando se vira o guiador.</td>
+<td width="50%"><img src="docs/apresentacao/niveis.jpg" alt="Quadrados de nível junto a uma estaca"><br><b>Linhas de nível mais finas.</b> Os quadrados junto às estacas são agora só um contorno e deixam ver o chão.</td>
+</tr>
+<tr>
+<td><img src="docs/apresentacao/barragem_1.jpg" alt="Água a romper uma barragem de terra"><br><b>Água que leva a terra.</b> Uma barragem de terra pode romper: a água abre caminho, faz espuma e deixa o chão molhado.</td>
+<td><img src="docs/apresentacao/buldozer.jpg" alt="Buldózer visto de baixo"><br><b>Buldózer mais seguro.</b> Já não trepa o monte que empurra, e a lâmina alivia sozinha a subir. Os grãos soltos também já não prendem depois da gravação automática.</td>
+</tr>
+</table>
+
+Também entraram roupa nova para as personagens, portas de cabina que se abrem, sons novos e a escolha das teclas.
+
+## Como se joga
+
+![Os quatro passos: marcar, escavar, transportar e nivelar](docs/apresentacao/ciclo.svg)
+
+Recebes trabalhos, compras máquinas na loja e moldas o vale: abres estradas, nivelas terrenos e levas a terra de um lado para o outro. A pé, sobes para qualquer máquina e conduzes.
+
+## As máquinas
+
+| | |
+|:---:|:---:|
+| ![Buldózer](docs/apresentacao/buldozer.jpg)<br>**Buldózer** | ![Pá carregadora](docs/apresentacao/carregadora.jpg)<br>**Pá carregadora** |
+| ![Escavadora](docs/apresentacao/escavadora.jpg)<br>**Escavadora** | ![Camião articulado](docs/apresentacao/camiao.jpg)<br>**Camião articulado** |
+| ![Cilindro](docs/apresentacao/cilindro.jpg)<br>**Cilindro compactador** | ![Mota de motocross](docs/apresentacao/mota.jpg)<br>**Mota de motocross** |
+
+Há ainda um reboque. As marcas são todas inventadas.
+
+![Vista de dentro da cabina do buldózer](docs/apresentacao/cabina.jpg)
+
+*De dentro da cabina, com as mãos nos comandos e a altura da lâmina no ecrã.*
+
+## A terra
+
+![Corte do terreno com terra vegetal, areia, argila, cascalho e rocha](docs/apresentacao/solo.svg)
+
+- **Cada solo é diferente.** A areia escorre, a argila aguenta-se em blocos e o cascalho rola.
+- **Grãos soltos de vários tamanhos** saltam da lâmina, caem do balde e juntam-se ao monte.
+- **A água muda tudo.** Terra molhada pesa mais, cola e vira lama.
+- **As máquinas deixam marcas:** rodados, lagartas e chão calcado.
+
+![Rasto do camião na erva](docs/apresentacao/rasto.jpg)
+
+## A água
+
+![A água passa por cima de uma barragem de terra e alaga o vale](docs/apresentacao/barragem_2.jpg)
+
+A água corre pelo terreno que moldaste. Se abrires uma vala, segue por ela. Se a barragem for fraca, leva-a.
+
+## As pessoas
+
+![Retratos de seis personagens do jogo](docs/apresentacao/pessoas.jpg)
+
+Escolhes a cara, o cabelo, a roupa e o capacete.
+
+![Cartaz ilustrado com três personagens](docs/apresentacao/cartaz.jpg)
+
+## As paisagens
+
+| | |
+|:---:|:---:|
+| ![Falésia ao sol da tarde](docs/apresentacao/falesia.jpg) | ![Pântano junto à falésia](docs/apresentacao/pantano.jpg) |
+
+![Colinas e pinheiros ao fim da tarde](docs/apresentacao/colinas.jpg)
+
+As imagens são tiradas do próprio jogo. A capa tem o título por cima, e o cartaz foi desenhado a partir de retratos do jogo.
+
+## Como ajudar
+
+1. Lê o [CONTRIBUTING.md](CONTRIBUTING.md): explica como compilar e testar.
+2. Começa sempre pelo `main` atualizado e trabalha num ramo novo.
+3. Vê em [docs/REVISAO.md](docs/REVISAO.md) o que falta fazer, por ordem de prioridade.
+
+O jogo existe em português, inglês, francês e espanhol. O modo para jogar em rede local fica para o fim.
 ## Organização
 
 | Pasta | Conteúdo |
@@ -26,7 +103,7 @@ Jogo de máquinas pesadas num terreno totalmente simulado: escavar, empurrar, ca
 
 ## O que não está aqui
 
-Os modelos realistas das pessoas e os movimentos capturados usam conteúdo da Epic Games, que não se pode redistribuir. Sem eles, o código usa uma personagem mais simples, gerada pelo próprio jogo. O resto da pasta `Content` está neste ramo, guardado com Git LFS: usa `git clone`, porque o ZIP do GitHub pode não trazer estes ficheiros. Vê `Content/LEIA-ME.md`.
+Os modelos realistas das pessoas e os movimentos capturados usam conteúdo da Epic Games, que não se pode redistribuir. Sem eles, o código usa uma personagem mais simples, gerada pelo próprio jogo. As fotografias acima mostram esses modelos, mas os ficheiros ficam de fora. O resto da pasta `Content` está aqui, guardado com Git LFS: usa `git clone`, porque o ZIP do GitHub pode não trazer estes ficheiros. Vê `Content/LEIA-ME.md`.
 
 ## Direitos
 

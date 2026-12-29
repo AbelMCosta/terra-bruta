@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-label="Ilustração: corte do terreno com erva, terra vegetal, areia, argila, cascalho e rocha, com uma vala aberta e um monte de terra ao lado">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3b56b"/><stop offset=".55" stop-color="#f7d6a0"/><stop offset="1" stop-color="#fbead0"/></linearGradient>
+    <pattern id="sand" width="26" height="22" patternUnits="userSpaceOnUse"><circle cx="5" cy="6" r="1.5" fill="#b98d4c"/><circle cx="17" cy="15" r="1.2" fill="#f0d59b"/><circle cx="22" cy="4" r="1" fill="#b98d4c"/></pattern>
+    <pattern id="clay" width="90" height="34" patternUnits="userSpaceOnUse"><path d="M4 10q20-7 42 0M50 26q16-6 34 0" fill="none" stroke="#8f4027" stroke-width="2" stroke-linecap="round"/></pattern>
+    <pattern id="gravel" width="74" height="46" patternUnits="userSpaceOnUse"><path d="M6 12l11-7 11 5-3 11-14 2zM40 8l13-4 9 9-8 9-13-4zM20 35l10-7 12 4-4 10-14 1zM56 33l9-5 7 7-7 8-9-3z" fill="#a7a092"/><path d="M6 12l11-7 11 5-10 4zM40 8l13-4 9 9-12-1zM20 35l10-7 12 4-11 3z" fill="#c9c2b2"/></pattern>
+    <clipPath id="ground"><path d="M0 214C120 196 230 206 330 212L430 214 486 392Q560 410 636 392L700 216C850 214 990 178 1200 196V560H0Z"/></clipPath>
+  </defs>
+  <rect width="1200" height="560" fill="url(#sky)"/>
+  <circle cx="905" cy="96" r="44" fill="#fff3d6"/>
+  <path d="M0 168L120 92 205 140 318 58 430 146 520 108 640 164 770 88 880 150 1010 74 1120 138 1200 104V260H0Z" fill="#d99a63"/>
+  <path d="M0 196L150 148 300 188 470 152 640 196 830 150 1000 186 1200 146V280H0Z" fill="#a86f49"/>
+  <g fill="#4f6b3a"><path d="M62 206l16-58 16 58zM92 206l12-42 12 42zM1080 194l18-66 18 66zM1116 194l13-46 13 46zM1048 196l11-38 11 38z"/></g>
+  <g><path d="M420 206H712L640 400H484Z" fill="#432a1b"/><path d="M440 262H690L640 400H484Z" fill="#a5834b"/><path d="M458 322H670L640 400H484Z" fill="#84402a"/><path d="M420 206H712L700 240H434Z" fill="#2c1a10" opacity=".45"/><path d="M430 214L486 392 520 398 462 214Z" fill="#1d110a" opacity=".28"/></g>
+  <g clip-path="url(#ground)">
+    <rect y="170" width="1200" height="390" fill="#5a3b26"/>
+    <path d="M0 262C200 244 330 262 480 264S900 262 1200 240V560H0Z" fill="#d9b36c"/><path d="M0 262C200 244 330 262 480 264S900 262 1200 240V560H0Z" fill="url(#sand)"/>
+    <path d="M0 322C260 306 420 330 640 322S1010 300 1200 306V560H0Z" fill="#b25a38"/><path d="M0 322C260 306 420 330 640 322S1010 300 1200 306V560H0Z" fill="url(#clay)"/>
+    <path d="M0 404C240 392 480 412 700 402S1040 384 1200 392V560H0Z" fill="#7d7567"/><path d="M0 404C240 392 480 412 700 402S1040 384 1200 392V560H0Z" fill="url(#gravel)"/>
+    <path d="M0 492L140 474 300 498 470 476 640 500 820 478 1000 496 1200 470V560H0Z" fill="#4a4a50"/><path d="M140 474L200 560M470 476L430 560M820 478L880 560" stroke="#34343a" stroke-width="3"/>
+  </g>
+  <path d="M0 214C120 196 230 206 330 212L430 214" fill="none" stroke="#6f9a3c" stroke-width="13" stroke-linecap="round"/>
+  <path d="M700 216C850 214 990 178 1200 196" fill="none" stroke="#6f9a3c" stroke-width="13" stroke-linecap="round"/>
+  <path d="M724 212Q792 116 846 122 906 120 976 194 850 214 724 212Z" fill="#74492d"/>
+  <path d="M780 156l14-10 13 8-7 12-15 1zM846 142l15-7 11 9-8 10-15-2zM894 170l12-8 14 7-6 10-15 1zM820 186l14-8 12 7-7 10-14 0zM748 196l10-7 11 6-5 8-12 0zM936 190l10-6 10 6-5 7-11 0z" fill="#b25a38"/>
+  <g fill="#8d5b39"><circle cx="708" cy="244" r="6"/><circle cx="690" cy="268" r="4"/><circle cx="672" cy="318" r="5"/><circle cx="655" cy="350" r="4"/><circle cx="640" cy="380" r="7"/><circle cx="616" cy="392" r="5"/></g>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="21" font-weight="600" fill="#fff8ea" stroke="#2b1a10" stroke-width="5" stroke-linejoin="round" paint-order="stroke"><text x="36" y="247">Terra vegetal</text><text x="36" y="299">Areia</text><text x="36" y="369">Argila</text><text x="36" y="452">Cascalho</text><text x="36" y="535">Rocha</text></g>
+</svg>
