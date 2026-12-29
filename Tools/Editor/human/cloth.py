@@ -43,10 +43,10 @@ def noise(p, f):
     return r
 
 
-def read(mesh):
+def read(mesh, level=1):
     dm = unreal.DynamicMesh()
     lod = unreal.GeometryScriptMeshReadLOD()
-    lod.set_editor_property("lod_index", 1)
+    lod.set_editor_property("lod_index", level)
     GS_A.copy_mesh_from_skeletal_mesh(mesh, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(), lod)
     pos = GS_L.convert_vector_list_to_array(GS_Q.get_all_vertex_positions(dm, False)[1])
     tris = GS_L.convert_triangle_list_to_array(GS_Q.get_all_triangle_indices(dm, False)[1])
@@ -487,6 +487,142 @@ def garment(body, keep, fields, iterations, offset, rim=0.8, slot="shirt"):
     return {"slot": slot, "pos": pos, "nrm": nrm, "wgt": wgt, "tri": tris, "edge": border, "outer": outer}
 
 
+def close_neck(body, g):
+    """A shallow lid across the collar: looking down, the wearer sees cloth and not into the trunk. The neck hides it from outside."""
+    pos, nrm, wgt, tri = g["pos"], g["nrm"], g["wgt"], g["tri"]
+    ring = [(a, b) for a, b in g["edge"] if all(pos[i][2] > body.neck - 12.0 and abs(pos[i][0]) < 16.0 for i in (a, b))]
+    ids = sorted({i for e in ring for i in e})
+    if not ids:
+        return
+    mid = [sum(pos[i][k] for i in ids) / len(ids) for k in range(3)]
+    share = {}
+    for i in ids:
+        for k, x in wgt[i].items():
+            share[k] = share.get(k, 0.0) + x / len(ids)
+    def put(q, w):
+        pos.append(q); nrm.append((0.0, 0.0, 1.0)); wgt.append(w)
+        return len(pos) - 1
+    centre = put((mid[0], mid[1], mid[2] - 1.5), share)
+    at = {i: put((pos[i][0], pos[i][1], pos[i][2] - 0.4), wgt[i]) for i in ids}
+    tri += [(at[b], at[a], centre) for a, b in ring]  # wound like its neighbours, or it is lit from behind
+    unreal.log("MHPROBE neck lid: %d edges" % len(ring))
+
+
+# The collar is fitted around the necks of all the faces. What the skin material keeps of a head (mats.py, M_Human_Skin),
+# moved to the body's neck bone, as the game's skeleton puts it there.
+SECTORS = 36
+
+
+def head_skin(body, who):
+    """Per face: its lower skin moved to the body's neck bone, and where that bone is in the head mesh."""
+    out = []
+    for n in range(1, 6):
+        mesh = unreal.load_asset("%s/%s%d_Head" % (DIR, who[0], n))
+        assert mesh, "head %s%d" % (who[0], n)
+        _, P, _, _, _, J = read(mesh, 0)
+        low, move = J["neck_01"][2] + 0.5 - 3.5, sub(body.J["neck_01"], J["neck_01"])
+        out.append(([add(p, move) for p in P if p[2] > low], J["neck_01"]))
+    return out
+
+
+def polar(body, p):  # sector round the neck, distance from its axis
+    x, y = p[0] - body.J["neck_01"][0], p[1] - body.J["neck_01"][1]
+    return int((math.atan2(x, y) / (2 * math.pi)) % 1.0 * SECTORS) % SECTORS, math.hypot(x, y)
+
+
+def neckline(body, shirt):
+    """{sector: (height, distance)} of the shirt's neck opening."""
+    line = {}
+    for a, b in shirt["edge"]:
+        for i in (a, b):
+            p = shirt["pos"][i]
+            s, r = polar(body, p)
+            if r < 14.0 and abs(p[2] - body.collar(p)) < 2.0 and p[2] > line.get(s, (-1e9, 0))[0]:
+                line[s] = (p[2], r)
+    for s in range(SECTORS):
+        if s not in line:
+            near = min(line, key=lambda k: min((k - s) % SECTORS, (s - k) % SECTORS))
+            line[s] = line[near]
+    return line
+
+
+def widening(body, line, heads):
+    """How much wider the opening must be, smooth all round, for the widest of the necks."""
+    need = [0.0] * SECTORS
+    for points, _ in heads:
+        for p in points:
+            s, r = polar(body, p)
+            z, edge = line[s]
+            if z - 1.0 < p[2] < z + 2.5 and r < edge + 2.0:  # further out it is shoulder, which the skin material cuts
+                need[s] = max(need[s], min(r + 0.5 - edge, 2.0))
+    wide = [max(need[(s + d) % SECTORS] for d in (-2, -1, 0, 1, 2)) for s in range(SECTORS)]
+    return [sum(wide[(s + d) % SECTORS] for d in (-2, -1, 0, 1, 2)) / 5.0 for s in range(SECTORS)]
+
+
+def widen(body, g, line, wide):
+    axis = body.J["neck_01"]
+    for i, p in enumerate(g["pos"]):
+        s, r = polar(body, p)
+        z, edge = line[s]
+        k = smooth(z - 7.0, z - 2.0, p[2]) * smooth(edge - 5.0, edge - 2.0, r) * (1 - smooth(edge + 3.0, edge + 7.0, r))
+        if k > 0 and wide[s] > 0:
+            f = (r + wide[s] * k) / r
+            g["pos"][i] = (axis[0] + (p[0] - axis[0]) * f, axis[1] + (p[1] - axis[1]) * f, p[2])
+
+
+def opening(line, wide):  # front, side and back radius of the widened opening: the skin material cuts beyond it
+    def at(sectors):
+        return sum(line[s % SECTORS][1] + wide[s % SECTORS] for s in sectors) / len(sectors) - 0.15
+    q = SECTORS // 4
+    return at((-2, -1, 0, 1, 2)), at((q - 1, q, q + 1, 3 * q - 1, 3 * q, 3 * q + 1)), at((2 * q - 2, 2 * q - 1, 2 * q, 2 * q + 1, 2 * q + 2))
+
+
+def kept(body, p, rim):  # the rule of M_Human_Skin
+    x, y = p[0] - body.J["neck_01"][0], p[1] - body.J["neck_01"][1]
+    r = math.hypot(x, y)
+    c = y / max(r, 0.01)
+    limit = rim[1] + ((rim[0] if c > 0 else rim[2]) - rim[1]) * c * c
+    return r < limit or p[2] > body.J["neck_01"][2] + 0.5 + 4.0
+
+
+def set_opening(who, heads, rim):
+    for n, (_, joint) in enumerate(heads):
+        mi = unreal.load_asset("%s/MI_%s%d_Skin" % (DIR, who[0], n + 1))
+        for name, v in (("NeckY", joint[1]), ("NeckF", rim[0]), ("NeckS", rim[1]), ("NeckB", rim[2])):
+            lib.set_material_instance_scalar_parameter_value(mi, name, v)
+        eal.save_loaded_asset(mi, False)
+    unreal.log("MHPROBE opening %s: front %.1f side %.1f back %.1f, neck y %.1f" % (who, rim[0], rim[1], rim[2], heads[0][1][1]))
+
+
+def check_collar(who, size, body, heads, rim, shirt, vest, band):
+    """Numbers for every face: how far the neck skin goes down below the neckline, and cloth outside the collar."""
+    pos = shirt["pos"]
+    line = {}
+    for p in pos[:band[0]]:
+        s, r = polar(body, p)
+        if r < 13.0 and abs(p[2] - body.collar(p)) < 1.0 and p[2] > line.get(s, -1e9):
+            line[s] = p[2]
+    tips = {}
+    for i in range(band[0] + 2, band[1], 3):
+        s, r = polar(body, pos[i])
+        tips[s] = (pos[i][2], max(r, tips.get(s, (0, 0))[1]))
+    def outside(points):
+        n = 0
+        for p in points:
+            s, r = polar(body, p)
+            if s in tips and p[2] > tips[s][0] + 0.1 and tips[s][1] < r < tips[s][1] + 4.0:
+                n += 1
+        return n
+    for n, (points, _) in enumerate(heads):
+        low = {}
+        for p in points:
+            s, r = polar(body, p)
+            if r < 13.0 and kept(body, p, rim):
+                low[s] = min(low.get(s, 1e9), p[2])
+        over = [line[s] - low[s] for s in line if s in low]
+        unreal.log("MHPROBE collar %s%d build %d: overlap min %.1f cm (%d of %d sectors), vest outside %d, shirt outside %d" % (
+            who[0], n + 1, size, min(over), len(over), len(line), outside(vest["pos"]), outside(pos[:band[0]])))
+
 def collar_band(body, shirt):
     """A turned-down collar standing on the neck edge of the shirt, open in front."""
     pos, nrm, wgt, tri = shirt["pos"], shirt["nrm"], shirt["wgt"], shirt["tri"]
@@ -686,9 +822,19 @@ def build(who, size):
     out.append(garment(b, arm, shirtfields + [lambda p: armpos(p) - cut], 8, shirt_off, slot="sleeve"))
     out.append(garment(b, arm, [lambda p: armpos(p) - (cut - 2.0), lambda p: 0.5 - b.wrist(p)], 0, lambda p, n: 0.05, rim=0, slot="arms"))
     # The hands at rest hang below the waist: the shirt field above must not take the legs with them.
+    heads = head_skin(b, who)
+    line = neckline(b, shirt)
+    wide = widening(b, line, heads)
+    rim = opening(line, wide)
+    if size == 0:
+        set_opening(who, heads, rim)
+    widen(b, shirt, line, wide)
+    band = len(shirt["pos"])
     collar_band(b, shirt)
+    band = (band, len(shirt["pos"]))
     if who[0] == "M":  # hangs from the widest part of the chest instead of following it in under each side
         hang(b, shirt, 0.15)
+    close_neck(b, shirt)
     out.append(shirt)
     cut_at = KN + 7.0  # where shorts end
     upper = garment(b, notarm, [lambda p: WZ - p[2], lambda p: p[2] - cut_at], 12, trouser_off, rim=0, slot="trousers")
@@ -714,7 +860,7 @@ def build(who, size):
         return (b.neck - 9 + abs(p[0]) * 1.9) - p[2]
     # The armhole is cut by distance alone: cutting along the arm bones' triangles left a torn edge.
     vest = garment(b, lambda i: not b.arm[i] or b.P[i][2] > J["upperarm_l"][2] - 12, [
-        lambda p: (b.collar(p) - 0.8) - p[2],
+        lambda p: (b.collar(p) - 0.8 - 2.2 * (1 - smooth(9.0, 13.0, abs(p[0])))) - p[2],  # ends below the turned-down collar
         lambda p: p[2] - (WZ + 1.0),
         lambda p: min(math.dist((p[0] * 1.0, J["upperarm_l"][1], p[2]), (q[0] + (1.5 if q[0] > 0 else -1.5), q[1], q[2] - 2.0)) for q in ua) - 9.5,
         # The shoulder strap ends well inside the joint; lower down a belly may be wider.
@@ -723,6 +869,9 @@ def build(who, size):
         lambda p, n: shirt_off(p, n) + 1.5 - 0.8 * smooth(uz - 10, uz - 2, p[2]), rim=0.6, slot="vest")
     hang(b, vest, 0.15 if who[0] == "M" else 0.16)
     hem(b, vest, 0.45)
+    widen(b, vest, line, wide)
+    unreal.log("MHPROBE widened %s%d at most %.1f cm" % (who[0], size, max(wide)))
+    check_collar(who, size, b, heads, rim, shirt, vest, band)
     out.append(vest)
     return b, out
 

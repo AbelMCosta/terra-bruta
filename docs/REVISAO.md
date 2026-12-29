@@ -104,7 +104,7 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - **7 (mota):** escorrega 21 graus no pior caso (limite 25). Quedas em montes íngremes: 13 em 768 (antes 29); falta reduzir.
 - **8 (lama):** um só monte; a verificação automática mede mal e vai ser corrigida.
 - **9 (porta e corrimãos):** feito: a porta da cabina desliza para trás. Falta vê-la no cilindro e no camião.
-- **10 (roupa):** feita nas dez pessoas. Falta: buraco da gola visto por quem conduz a olhar para baixo; dobra por baixo do cinto nos corpos largos.
+- **10 (roupa):** feita nas dez pessoas; gola fechada por dentro e nuca sem abertura. Falta: dobra por baixo do cinto nos corpos largos; gola dos homens um pouco larga; colete ocupa muito da vista para baixo.
 - **11 (água que escava):** física e aspeto no jogo: névoa e salpicos, espuma que segue a corrente, ondas, lago com cor de terra, marcas das lagartas sem quadrados. Falta: névoa parecida com fumo ao longe, reflexos em faixas no pântano, contornos escuros finos nas marcas; processador a 12 a 15 ms durante uma cheia. Movimento visto só em oito fotografias seguidas.
 - **12 (primeiros passos):** feito; falta vê-lo jogado do início ao fim.
 - **15 (sons):** no jogo; ninguém os ouviu ainda.
