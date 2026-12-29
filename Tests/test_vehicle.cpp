@@ -1173,17 +1173,14 @@ void TipFull()
             if (i == 6)
             {
                 parked = v->Load().Total();
-                // One heap: behind the tail the ground may only fall, never dip and rise again.
+                // One heap: up to one crest and down again. Its crest lies up to 1.5 m behind the tail, so the slope up to it
+                // is no second heap; a dip between two crests is.
                 const Vec3 o = v->ModelTransform().pos;
-                float low = 1e9f, rise = 0.f, top = 0.f;
-                for (float d = 5.4f; d < 14.f; d += 0.25f)
-                {
-                    const float h = w.t->HeightAt(o.x - d, o.y) - w.t->HeightAt(o.x - 14.f, o.y);
-                    top = std::max(top, h);
-                    low = std::min(low, h);
-                    rise = std::max(rise, h - low);
-                }
-                std::printf(" [heap %.2f m, second rise %.2f m]", top, rise);
+                float rise = 0.f, top = 0.f, h[40];
+                for (int k = 0; k < 40; ++k) top = std::max(top, h[k] = w.t->HeightAt(o.x - 4.f - 0.25f * k, o.y) - w.t->HeightAt(o.x - 14.f, o.y));
+                for (int k = 1; k < 39; ++k)
+                    rise = std::max(rise, std::min(*std::max_element(h, h + k), *std::max_element(h + k + 1, h + 40)) - h[k]);
+                std::printf(" [heap %.2f m, dip between crests %.2f m]", top, rise);
                 const float under = w.t->HeightAt(o.x - 2.97f, o.y + 1.1f) - w.t->HeightAt(o.x + 2.9f, o.y + 1.1f);
                 jack = std::max(std::fabs(under), Tilt(*v) * 0.02f);
                 std::printf(" [ground under the rear wheels %+.2f m, tilt %.1f]", under, Tilt(*v));
@@ -1193,7 +1190,7 @@ void TipFull()
         }
         std::printf(" m3 every 2 s, tilt %.1f\n", Tilt(*v));
         Check(parked < 0.4f * full, "most of the load leaves a parked truck");
-        Check(heap > 0.3f && split < 0.2f * heap + 0.1f, "in one heap");
+        Check(heap > 0.3f && split < 0.10f, "in one heap");
         Check(jack < 0.12f, "that does not lift the truck");
         Check(v->Load().Total() < 2.5f && Tilt(*v) < 8.f, "a raised body empties");
         Check(std::fabs(w.t->TotalMass() - before - (mass - v->Telemetry().loadMass)) < 60.0, "and no soil is lost");

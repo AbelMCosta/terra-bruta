@@ -66,12 +66,10 @@ float Terrain::TakeTop(int i, float height, bool cutRock, Mix& out, bool& hitRoc
     return removed;
 }
 
-void Terrain::AddLooseOne(int i, int soil, float eq, float moist)
+// Puts eq m of a soil on a column, as loose material.
+void LayLoose(Column& c, int soil, float eq)
 {
-    if (eq <= 0.f) return;
     const SoilTable& t = Soils();
-    Column& c = g.col[i];
-    const float before = LooseSum(c);
     int slot = -1;
     for (int k = 0; k < kLooseSoils && slot < 0; ++k) if (c.loose[k] > 0.f && c.looseSoil[k] == soil) slot = k;
     for (int k = 0; k < kLooseSoils && slot < 0; ++k) if (c.loose[k] <= 0.f) { slot = k; c.loose[k] = 0.f; }
@@ -96,12 +94,29 @@ void Terrain::AddLooseOne(int i, int soil, float eq, float moist)
     }
     c.looseSoil[slot] = static_cast<uint8_t>(soil);
     c.loose[slot] += add;
+}
+
+void Terrain::AddLooseOne(int i, int soil, float eq, float moist)
+{
+    if (eq <= 0.f) return;
+    Column& c = g.col[i];
+    const float before = LooseSum(c);
+    LayLoose(c, soil, eq);
     // Fresh material is loose; a thin sprinkle keeps the firmness of the soil below. Bare rock has none to give.
     float bed = before;
     for (float b : c.bank) bed += b;
     const float firm = bed > 0.f ? before + 0.1f : 0.f;
     g.comp[i] *= firm / (firm + eq);
-    g.moisture[i] = (g.moisture[i] * (0.05f + before) + moist * eq) / (0.05f + before + eq);
+    // Only the water of the top soil is counted; what arriving soil brings along or hides comes from or goes to the depth.
+    float damp = (g.moisture[i] * (0.05f + before) + moist * eq) / (0.05f + before + eq);
+    if (const float dry = (g.moisture[i] - damp) * kSoilStorage; dry > 0.f && g.water[i] > dry + 0.01f)
+    {
+        g.water[i] -= dry; // falls into water: soaked at once
+        waterLost += double(dry) * g.cell * g.cell;
+        damp = g.moisture[i];
+    }
+    waterLost -= (double(damp) - g.moisture[i]) * kSoilStorage * g.cell * g.cell;
+    g.moisture[i] = damp;
     WearGrass(i, eq * 1700.f); // 15 cm bury the grass
 }
 

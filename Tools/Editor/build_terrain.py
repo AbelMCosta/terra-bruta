@@ -295,7 +295,8 @@ float dist = Depth;
 float closeW = 1 - smoothstep(CloseDist * 0.8, CloseDist * 3.0, dist);
 float midW = 1 - smoothstep(MidDist * 0.5, MidDist * 1.4, dist);
 float farK = smoothstep(MidDist * 1.1, MidDist * 1.8, dist);
-float moisture = VCol.r, compaction = VCol.g, loose = VCol.b, grass = VAlpha;
+float wetS = saturate(UV2.y);                                  // water on the surface: 1 under or just out of it, dries in minutes
+float moisture = max(VCol.r, wetS * 0.72), compaction = VCol.g, loose = VCol.b, grass = VAlpha;
 
 // ---- projections: top, plus the dominant side where the ground is steep
 float3 Ng = normalize(cross(ddy(WP), ddx(WP)));
@@ -324,8 +325,8 @@ float mixV = smoothstep(0.47, 0.53, NZ(1.0 / 16.0, 0.83).g);
 // ---- soil weights, borders broken up at decimetre and centimetre scale
 float w[10];
 float ore = saturate(UV3.x), kind = max(UV3.y, 0) / max(UV3.x, 0.001);
-w[1] = UV0.x; w[2] = UV0.y; w[3] = UV1.x; w[4] = UV1.y; w[5] = UV2.x; w[6] = UV2.y;
-w[7] = ore * step(kind, 0.25); w[8] = ore * step(0.25, kind) * step(kind, 0.75); w[9] = ore * step(0.75, kind);
+w[1] = UV0.x; w[2] = UV0.y; w[3] = UV1.x; w[4] = UV1.y; w[5] = UV2.x; w[6] = ore * step(1.25, kind);
+w[7] = ore * step(kind, 0.25); w[8] = ore * step(0.25, kind) * step(kind, 0.75); w[9] = ore * step(0.75, kind) * step(kind, 1.25);
 float sum = 0;
 int i;
 for (i = 1; i < 10; ++i) sum += w[i];
@@ -786,7 +787,7 @@ rough = lerp(rough, 0.04, film);
 albedo *= lerp(1.0, 0.75, film);
 
 // ---- grass cover, matching the tufts in the distance; the border is ragged at two scales
-float rawTop = saturate(1 - (UV0.x + UV0.y + UV1.x + UV1.y + UV2.x + UV2.y + UV3.x));
+float rawTop = saturate(1 - (UV0.x + UV0.y + UV1.x + UV1.y + UV2.x + UV3.x));
 float fade = saturate(rawTop * 1.5 - 0.35 + (nC.r - 0.5) * 1.1 + (nD.g - 0.5) * 0.7 + (nB.b - 0.5) * 0.3);
 float cover = saturate(grass * 2.0) * fade * topW;
 float gm = smoothstep(-0.14, 0.14, cover * 1.55 - 0.25 - (nC.g * 0.5 + nD.r * 0.45) + (0.5 - height) * 0.3) * step(0.02, grass) * smoothstep(0.1, 0.8, top);
@@ -907,11 +908,21 @@ float placed = smoothstep(0.003, 0.035, loose) * (rockW > 0.8 ? 0.0 : 1.0);
     height = lerp(height, 1.0 - pit, placed);
 }
 
+// ---- soil that the water has just left: dark, with a skin of water in its hollows; the border is frayed
+float sheen = smoothstep(0.42, 0.92, wetS + (nC.r - 0.5) * 0.45 + (nD.g - 0.5) * 0.25) * (1 - 0.75 * gm);
+float drains = saturate(UV0.x * 0.55 + UV1.x * 0.7);                                      // sand and gravel lose their film at once
+float pool = sheen * (1 - drains) * smoothstep(0.90, 0.985, N0.z) * smoothstep(0.56, 0.40, nC.g * 0.6 + height * 0.4);
+albedo *= 1 - sheen * lerp(0.30, 0.18, drains);
+rough = lerp(rough, lerp(0.24, 0.5, drains), sheen * 0.9);
+rough = lerp(rough, 0.05, pool);
+slope *= (1 - 0.35 * sheen) * (1 - 0.92 * pool);
+
 ONrm = normalize(N0 + (slope - N0 * dot(slope, N0)));
 ORough = clamp(rough, 0.03, 1);
 OAO = clamp(ao, 0.45, 1);
 OMetal = saturate(metal);
 OSpec = lerp(lerp(lerp(0.25, 0.45, wetR), 0.25, film), 0.15, placed);
+OSpec = lerp(OSpec, 0.5, sheen * (1 - 0.6 * drains));
 // Far away the bumps are gone but still scatter the light: without this, damp slopes towards the sun turn white.
 float faint = smoothstep(900, 2600, dist) * (1 - film);
 ORough = lerp(ORough, max(ORough, 0.8), faint);
@@ -1145,28 +1156,36 @@ def clod_material(arrays, noise):
 WATER = "#define PAL_MUD float3(%f, %f, %f)\n" % runpy.run_path(os.path.join(HERE, "palette.py"))["BOG"] + lib["LIB"] + r"""
 float2 vel = UV0;                                   // m/s
 float depth = UV1.x, speed = UV1.y;
+float silt = VCol.r, white = VCol.g, turb = VCol.b;  // soil in the water, white water, bog
+float3 tint = float3(UV2.x, UV2.y, UV3.x);           // colour of that soil
 float2 p = WP.xy;                                   // cm
-float scale = 1.0 / (RippleScale * 8.0);            // the noise has 4..8 features per repeat
-float ph0 = frac(Time * 0.5), ph1 = frac(Time * 0.5 + 0.5);
-float blend = abs(ph0 * 2 - 1);
+// Water between here and the ground behind, along the view and straight down, m. Per pixel: the shore follows every clod.
+float path = max(SceneZ / max(PixelZ, 1) - 1, 0) * distance(WP, Cam) * 0.01;
+float under = path * abs(CamV.z);
+
+// Two copies of the pattern drift with the flow and take turns, each place at its own time: nothing pulses, and where
+// the water stands the pattern stands.
+float4 m0 = L.S(TNoise, float2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) / 1130.0);
+float T = 0.75, turn = Time / T + m0.g * 2.3;
+float2 way = vel / max(speed, 0.05);
+float run = saturate(speed * 0.5), rapid = smoothstep(0.5, 3.0, speed);
 float2 slope = 0;
-float e = 1.0 / 128.0;
-float foamN = 0;
+float streak = 0, lace = 0;
 for (int k = 0; k < 2; ++k)
 {
-    float ph = k ? ph1 : ph0;
-    float2 q = p - vel * 100.0 * ph * 2.0 + k * 37.7;
-    float bk = k ? blend : 1 - blend;
-    for (int o = 0; o < 2; ++o)
-    {
-        float2 uv = q * scale * (o ? 2.7 : 1.0) + float2(Time, -Time * 0.7) * (o ? 0.031 : 0.017);
-        float h = L.S(TNoise, uv).r;
-        slope += float2(L.S(TNoise, uv + float2(e, 0)).r - h, L.S(TNoise, uv + float2(0, e)).r - h) * bk * (o ? 0.6 : 1.0);
-    }
-    foamN += L.S(TNoise, q / 90.0 * 0.25).a * bk;
+    float c = turn + 0.5 * k, ph = frac(c), bk = 1 - abs(ph * 2 - 1);
+    float2 q = p - vel * 100.0 * (ph - 0.5) * T + k * 377.0, fresh = floor(c) * float2(173.0, 91.0);
+    slope += (L.S(TNoise, q / (RippleScale * 5.0)).rg - 0.5) * bk + (L.S(TNoise, q.yx / (RippleScale * 1.7)).gr - 0.5) * 0.7 * bk;
+    [branch] if (speed > 0.12)
+        for (int j = -1; j <= 1; ++j)                // drawn out along the flow
+        {
+            float2 s = q + way * j * 13.0 * run;
+            streak += L.S(TNoise, (s + fresh) / 163.0).r * bk / 3;
+            lace += L.S(TNoise, (s + fresh) / 197.0 + 0.31).b * bk / 3;
+        }
 }
-float calm = RippleStrength * (0.06 + saturate(speed * 1.4) + 0.0);
-slope *= calm * 14.0;
+slope += (L.S(TNoise, p / 310.0 + Time * float2(0.011, 0.007)).rg - L.S(TNoise, p / 310.0 - Time * float2(0.011, 0.007) + 0.5).rg) * 0.12; // a breath of wind
+slope *= RippleStrength * (0.25 + 4.5 * saturate(speed) + 4.5 * rapid) * lerp(1.0, 0.38, saturate(silt * 2.0));   // opaque water shades like clay: gentler waves
 // rain rings
 [branch] if (Rain > 0.001)
 {
@@ -1177,18 +1196,27 @@ slope *= calm * 14.0;
     float ring = sin((r - t * 0.5) * 60) * saturate(1 - abs(r - t * 0.5) * 14) * (1 - t) * step(h.w, Rain);
     slope += normalize(f + 0.001) * ring * 0.6;
 }
-float foam = saturate((speed - FoamSpeed) / 0.8) * smoothstep(0.55, 0.75, foamN);
-float turb = VCol.r;
-float opacity = max(1 - exp(-depth / max(Clarity, 0.01) * (1 + 6 * turb)), 0.15);
-opacity *= saturate(depth / 0.02) * VAlpha;
-opacity = max(opacity, foam * 0.7 * VAlpha);
+// White water: torn sheets and a lace of bubbles, more of it at the edges of the stream.
+float fringe = (1 - smoothstep(0.02, 0.14, under)) * saturate(speed * 0.8);
+float amount = saturate(white * 0.95 + fringe * 0.35 * saturate(white * 6));
+float body_ = saturate((streak - 0.5) * 2.6 + 0.5), net = smoothstep(0.38, 0.72, lace);
+float level_ = body_ * 0.6 + net * 0.4 + (m0.r - 0.5) * 0.35;
+float foam = amount * smoothstep(1.02 - amount * 0.72, 1.28 - amount * 0.72, level_ + 0.12);
+float churn = smoothstep(0.35, 1.0, amount) * body_;                        // air under the surface: pale water between the white
+
+float shore = smoothstep(0.0, 1.0, saturate((under + (m0.b - 0.5) * 0.012) / 0.045)) * smoothstep(0.0, 0.3, VAlpha);
+float muddy = saturate(silt * 1.7 + turb * 0.25);
+float opacity = 1 - exp(-path * (1.0 / max(Clarity, 0.01) + 60.0 * silt * silt + 6.0 * turb));
+opacity = max(max(opacity, 0.12), max(foam * 0.92, churn * 0.45)) * shore;
+ORough = lerp(lerp(0.05, 0.20, saturate(rapid * 0.6 + silt * 0.2)), 0.65, foam);
 ONrm = normalize(float3(-slope, 1));
-ORough = lerp(0.05, 0.5, foam);
 OOpac = saturate(opacity);
-float3 col = lerp(ClearCol, MudCol, saturate(turb));
-col = lerp(col, float3(0.7, 0.72, 0.7), foam);
-float bog = smoothstep(0.45, 0.8, turb) * (1 - smoothstep(0.5, 1.2, depth));
-OSpec = 0.25;
+float3 col = lerp(ClearCol, tint * lerp(0.86, 1.14, m0.r), muddy);
+col *= lerp(1.0, lerp(0.84, 1.20, body_), saturate(speed * 1.2) * saturate(silt * 3));   // threads of more and less soil show the way of the water
+col = lerp(col, col * 1.5 + 0.02, churn);
+float3 cream = lerp(float3(0.62, 0.62, 0.60), tint * 6.0, 0.45 * muddy);
+col = lerp(col, cream * lerp(0.55, 1.05, saturate(body_ * 0.5 + net * 0.6)), foam);float bog = smoothstep(0.45, 0.8, turb) * (1 - smoothstep(0.5, 1.2, depth)) * (1 - smoothstep(0.08, 0.35, speed)) * (1 - smoothstep(0.15, 0.4, silt));
+OSpec = lerp(0.5, 0.25, foam);
 [branch] if (bog > 0.01)
 {
     float4 m1 = L.S(TNoise, p / 700.0), m2 = L.S(TNoise, p / 170.0 + 0.37), m3 = L.S(TNoise, p / 60.0 + 0.11);
@@ -1218,11 +1246,13 @@ def water_material(noise):
     g = Graph(mat)
     n = g.custom("M_Water", WATER, [
         ("UV0", g.node("TextureCoordinate", coordinate_index=0)), ("UV1", g.node("TextureCoordinate", coordinate_index=1)),
+        ("UV2", g.node("TextureCoordinate", coordinate_index=2)), ("UV3", g.node("TextureCoordinate", coordinate_index=3)),
+        ("SceneZ", g.node("SceneDepth")), ("PixelZ", g.simple("PixelDepth")), ("Cam", g.simple("CameraPositionWS")), ("CamV", g.simple("CameraVectorWS")),
         ("WP", g.node("WorldPosition")), ("Time", g.simple("Time")), ("VCol", (g.vc("R")[0], "")), ("VAlpha", g.vc("A")),
         ("TNoise", g.node("TextureObject", texture=noise, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)),
-        ("ClearCol", g.vector("ClearColor", (0.03, 0.06, 0.05))), ("MudCol", g.vector("MudColor", (0.20, 0.13, 0.07))),
+        ("ClearCol", g.vector("ClearColor", (0.03, 0.06, 0.05))), 
         ("Clarity", g.scalar("Clarity", 1.2, 0.2, 5.0)), ("RippleScale", g.scalar("RippleScale", 60.0, 10.0, 300.0)),
-        ("RippleStrength", g.scalar("RippleStrength", 0.25)), ("FoamSpeed", g.scalar("FoamSpeed", 1.6, 0.5, 4.0)),
+        ("RippleStrength", g.scalar("RippleStrength", 0.25)),
         ("Rain", g.scalar("RainAmount", 0.0))], 3, [("ONrm", 3), ("ORough", 1), ("OOpac", 1), ("OSpec", 1)])
     out(n, "", MP.MP_BASE_COLOR)
     out(n, "ONrm", MP.MP_NORMAL)
@@ -1328,7 +1358,14 @@ def dust_material(noise):
         ("Density", g.scalar("Density", 1.0, 0.0, 2.0))], 3, [("OOpac", 1)])
     fade = g.node("DepthFade")
     g.link((n, "OOpac"), fade, "Opacity")
-    g.link(g.scalar("SoftDistance", 80.0, 10.0, 300.0), fade, "FadeDistance")
+    # spray is small and starts at the water: UV2.x = 1 takes the short distance
+    near = g.node("LinearInterpolate")
+    g.link(g.scalar("SoftDistance", 80.0, 10.0, 300.0), near, "A")
+    g.link(g.scalar("SprayDistance", 6.0, 1.0, 50.0), near, "B")
+    mask = g.node("ComponentMask", r=True, g=False, b=False, a=False)
+    g.link(g.node("TextureCoordinate", coordinate_index=2), mask, "")
+    g.link(mask, near, "Alpha")
+    g.link(near, fade, "FadeDistance")
     out(n, "", MP.MP_BASE_COLOR)
     out(fade, "", MP.MP_OPACITY)
     out(g.node("Constant", r=1.0), "", MP.MP_ROUGHNESS)

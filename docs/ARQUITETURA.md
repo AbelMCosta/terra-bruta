@@ -222,6 +222,23 @@ What machines call (done by the vehicles agent in `Vehicle/VehicleSoil.cpp`, `To
 A lid on a bucket depends on its load, not on `Room()`: an empty bucket whose mouth points outwards must stay open.
 Check with `Tools\test_core.ps1 -Test vehicle` and `-Test grain_vehicle` (`-Dirs Terrain,Physics,Vehicle`); the
 second runs the same checks on terrains with grains.
+## Running water and wet soil
+
+`Terrain/TerrainErosion.cpp`, called by `StepWater`; `Terrain::SoakBanks` in `TerrainWater.cpp`.
+
+- The bed gives way where the shear stress of the flow (Manning) is above a critical value per soil and compaction. Soil
+  with binder goes at a rate per Pa above it, sped up like the weather (`kHydroSpeed`); sand and gravel go as fast as the
+  stream can carry them (Engelund and Hansen), in real time. Rock never goes. Turf holds 100 Pa more.
+- **Only disturbed cells (`Grid::touched`) erode or are woken by soaking.** Without this every storm reshapes the map
+  (`Tests/test_rain.cpp` counts the disturbed cells).
+- Soil in the water (`silt`, kg/m2 per soil) moves with the fluxes of the water. A save lays it on the bed; the format is still 4.
+- The foot of a bank is washed out and what stands above falls: slabs with binder, grains trickle (`Undercut`).
+- Water soaks into banks; `TerrainCollapse` sees the weaker soil. What is lost to the depth from flowing or deep water runs in
+  real time, not at the speed of the weather.
+- For the look, `TerrainVertex`: `wet`, `silt`, `siltSoil`, `foam`, and `flowX/flowY` as before.
+
+`Tests/test_water.cpp` checks, `Tests/test_breach.cpp` prints a breach over time.
+
 ## Digging areas
 Seven sites from the generator (`MapPoi`: WetGround x2, DryGround x2, SandGround, GravelPit, StonyGround), after the older
 sites in the list. Moisture also varies over the rest of the map. Each column has a ground water value derived from the

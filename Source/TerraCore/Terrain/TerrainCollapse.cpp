@@ -152,6 +152,12 @@ void Terrain::CollapseCell(int i)
     const float whole = kMassStrength * (inSlab ? 0.45f : 1.f); // cracked: the neighbours no longer support it
     float fail = 0.f, face = 0.f, load = 1.f;
     int toX = 0, toY = 0;
+    // The strength is only needed where the face is steeper than the weakest layer would allow, and in soil with binder it
+    // is the same for every direction. The margin keeps the rounding of the mean out of the decision.
+    float least = 1e9f;
+    for (int k = first; k < kBankLayers; ++k) if (c.bank[k] > 0.f) least = std::min(least, t.Get(c.bankSoil[k], g.moisture[i]).tanPhi);
+    least *= 0.999f;
+    if (!grainy) strength(0.f);
     for (int r = 0; r < 4; ++r)
         for (int k = 0; k < 8; ++k)
         {
@@ -160,7 +166,8 @@ void Terrain::CollapseCell(int i)
             const int j = yy * g.nx + xx;
             const float dist = g.cell * kDiag[k] * kReach[r], drop = h - over - g.h[j];
             if (drop <= 0.1f * dist + 0.02f) continue; // flatter than any soil fails
-            strength(drop);
+            if (drop <= least * dist + 0.02f) continue;
+            if (grainy) strength(drop);
             if (drop <= tanPhi * dist + 0.02f) continue;
             const float cosPhi = 1.f / std::sqrt(1.f + tanPhi * tanPhi), sinPhi = tanPhi * cosPhi;
             const float hyp = std::sqrt(dist * dist + drop * drop);

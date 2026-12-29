@@ -19,6 +19,7 @@ void Grid::Allocate(const TerrainConfig& cfg)
     stony.assign(n, 0);
     touched.assign(n, 0);
     dir.assign(n, 0);
+    film.assign(n, 0);
     springs.clear();
 }
 
@@ -38,6 +39,7 @@ void Terrain::ResetRuntime()
     qy.assign(n + size_t(g.nx), 0.f);
     limit.assign(n, 1.f);
     dw.assign(n, 0.f);
+    for (auto& s : silt) s.reset();
     queued.assign(n, 0);
     blocked.assign(n, 0);
     queue.clear();
@@ -55,6 +57,7 @@ void Terrain::ResetRuntime()
     chunksX = (g.nx - 1 + kBlock - 1) / kBlock;
     chunksY = (g.ny - 1 + kBlock - 1) / kBlock;
     blocks.assign(size_t(bx) * size_t(by), Block());
+    siltIn.assign(blocks.size(), 0);
     for (int b = 0; b < bx * by; ++b)
     {
         Block& bl = blocks[b];
@@ -67,6 +70,7 @@ void Terrain::ResetRuntime()
                 const int i = y * g.nx + x;
                 bl.maxH = std::max(bl.maxH, g.h[i]);
                 if (g.water[i] > 0.0015f) bl.awake = 1;
+                bl.soft |= g.touched[i];
             }
     }
     dirtyFlag.assign(size_t(chunksX) * size_t(chunksY), 1);
@@ -218,6 +222,7 @@ void Terrain::Changed(int i)
     bl.maxH = std::max(bl.maxH, g.h[i]);
     bl.focusUntil = static_cast<float>(time) + 10.f;
     bl.settled = 0;
+    bl.soft = 1;
     if (g.water[i] > 0.0015f) WakeWater(b);
     for (int dy = -1; dy <= 1; ++dy)
         for (int dx = -1; dx <= 1; ++dx)
@@ -261,6 +266,7 @@ double Terrain::TotalMass() const
     for (int k = 0; k < kSoilCount; ++k) s += (double(pockets[k][0].volume) + pockets[k][1].volume) * t.density[k];
     for (const Clod& c : clods)
         s += 4.0 / 3.0 * double(kPi) * double(c.radius) * c.radius * c.radius * t.density[static_cast<int>(c.soil)];
+    s += SiltMass();
     if (grains) { grains->Finish(); s += grains->Mass(); }
     return s;
 }
@@ -286,6 +292,21 @@ void Terrain::ReadPatch(int x0, int y0, int countX, int countY, int stride, Terr
             v.compaction = static_cast<uint8_t>(Clamp(g.comp[i], 0.f, 1.f) * 255.f + 0.5f);
             v.grass = g.grass[i];
             v.dir = g.dir[i];
+            v.wet = std::max(v.moisture, v.water > 0.004f ? uint8_t(255) : g.film[i]);
+            v.silt = v.siltSoil = v.foam = 0;
+            if (v.water > 0.004f)
+            {
+                const float v2 = v.flowX * v.flowX + v.flowY * v.flowY, speed = std::sqrt(v2);
+                const float froude = speed / std::sqrt(kGravity * v.water); // above 1 the water shoots
+                v.foam = static_cast<uint8_t>(255.f * std::max(Smooth01((speed - 1.6f) / 2.4f), Smooth01((froude - 1.f) / 1.5f) * Smooth01((speed - 0.5f) / 1.5f)));
+                if (const uint16_t in = siltIn[BlockOf(i)])
+                {
+                    float sum = 0.f, most = 0.f;
+                    for (int s = 0; s < kSoilCount; ++s)
+                        if (in >> s & 1) { const float q = silt[s][i]; sum += q; if (q > most) { most = q; v.siltSoil = static_cast<uint8_t>(s); } }
+                    v.silt = static_cast<uint8_t>(255.f * std::sqrt(Clamp(sum / v.water / 100.f, 0.f, 1.f)));
+                }
+            }
             v.loose = static_cast<uint8_t>(Clamp(LooseSum(c) * 2.f, 0.f, 1.f) * 255.f + 0.5f);
         }
     }

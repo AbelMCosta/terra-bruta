@@ -148,12 +148,20 @@ std::function<void(std::vector<uint8_t>&)> Terrain::SaveLater() const
             w.Raw(f, sizeof(f));
         }
     const int n = g.nx * g.ny;
+    // Soil in the water is saved as if it had come to rest where it is.
+    const auto carries = [&](int i)
+    {
+        if (const uint16_t in = siltIn[BlockOf(i)]) for (int q = 0; q < kSoilCount; ++q) if ((in >> q & 1) && silt[q][i] > 0.f) return true;
+        return false;
+    };
+    const bool muddy = std::any_of(siltIn.begin(), siltIn.end(), [](uint16_t in) { return in != 0; });
+    const auto kept = [&](int i) { return g.touched[i] || (muddy && carries(i)); };
     size_t total = 0;
     for (int i = 0; i < n;)
     {
-        if (!g.touched[i]) { ++i; continue; }
+        if (!kept(i)) { ++i; continue; }
         const int from = i;
-        while (i < n && g.touched[i]) ++i;
+        while (i < n && kept(i)) ++i;
         s->runs.push_back({from, i - from});
         total += size_t(i - from);
     }
@@ -165,6 +173,9 @@ std::function<void(std::vector<uint8_t>&)> Terrain::SaveLater() const
             c.c = g.col[i];
             c.comp = g.comp[i];
             c.grass = g.grass[i];
+            if (muddy && carries(i))
+                for (int q = 0; q < kSoilCount; ++q)
+                    if ((siltIn[BlockOf(i)] >> q & 1) && silt[q][i] > 0.f) LayLoose(c.c, q, silt[q][i] / Soils().density[q]);
             s->cells.push_back(c);
         }
     s->moisture = g.moisture;

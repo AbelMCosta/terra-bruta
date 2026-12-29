@@ -13,6 +13,10 @@ struct TerrainVertex
     uint8_t moisture, compaction, grass; // 0..255
     uint8_t loose;          // 0..255 = 0..0.5 m
     uint8_t dir;            // travel of the last blade or tyre: 0 none, 1..255 = 0..pi from +X
+    uint8_t wet;            // how much the surface shines: 255 under water or just out of it, fades in minutes; never below moisture
+    uint8_t silt;           // soil in the water, 0..255 = square root of 0..100 kg/m3 (hazy at 25, opaque from about 55)
+    uint8_t siltSoil;       // ESoil that most of it is; only meaningful with silt > 0
+    uint8_t foam;           // white water, 0..255: fast, or shallow and shooting
 };
 // Cells (x0 + i * stride, y0 + j * stride), row by row, clamped to the map.
 TERRACORE_API void ReadTerrainPatch(const ITerrain& terrain, int x0, int y0, int countX, int countY, int stride, TerrainVertex* out);
@@ -41,6 +45,11 @@ TERRACORE_API void ConsumeSoilEvents(ITerrain& terrain, std::vector<SoilEvent>& 
 TERRACORE_API uint32_t TerrainSoilVersion(const ITerrain& terrain, int chunk);
 // Changes when only its moisture drifted: the mesh keeps its shape and the update can wait.
 TERRACORE_API uint32_t TerrainLookVersion(const ITerrain& terrain, int chunk);
+// The earth dam and lake of Tests/test_breach.cpp, cut into the map: for pictures and measurements, never in play.
+// The lake is 56 x 40 m and 1.2 m deep, the valley below it 34 m long. dir: the water leaves to 0 +X, 1 +Y, 2 -X, 3 -Y.
+struct DamPlan { Vec3 at; int dir = 0; ESoil soil = ESoil::Topsoil; float firm = 0.5f; }; // at: middle of the dam; z = level of the lake
+TERRACORE_API void ShapeDam(ITerrain& terrain, const DamPlan& plan);
+TERRACORE_API void NotchDam(ITerrain& terrain, const DamPlan& plan); // 1.25 m wide, 0.25 m below the lake
 // True for a save of an earlier world generator or format, which ITerrain::Load refuses.
 TERRACORE_API bool IsOldTerrainSave(const uint8_t* data, size_t size);
 } // namespace terra

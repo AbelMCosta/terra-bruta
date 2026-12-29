@@ -6,6 +6,8 @@
 #include "TerrainPool.h"
 #include "TerrainView.h"
 
+#include <cstdlib>
+
 namespace terra
 {
 constexpr float kDatum = -100.f;       // bedrock mass is counted from this elevation
@@ -72,6 +74,7 @@ struct Grid
     std::vector<uint8_t> grass;
     std::vector<int8_t> ground;  // ground water, -127 parched .. 0 .. 127 waterlogged; from the generator, never changes
     std::vector<uint8_t> stony;  // 1: big stones lie in the gravel of this column; from the generator
+    std::vector<uint8_t> film;    // water that clings to the surface, 255 = just under water; for the look only, not saved
     std::vector<uint8_t> dir;     // direction of the marks left by tools, see TerrainVertex; not saved
     std::vector<uint8_t> touched; // differs from the generated world (saved)
     struct Spring { int cell; float depth; };
@@ -107,6 +110,8 @@ inline int SurfaceSoil(const Column& c)
 {
     return LooseSum(c) > 0.015f ? LooseSoil(c) : TopBankSoil(c);
 }
+
+void LayLoose(Column& c, int soil, float eq); // TerrainTools.cpp
 
 class GrainSim;
 class GrainField;
@@ -169,7 +174,8 @@ private:
     {
         double lastHydro = 0.0;   // simulation time of the last moisture update
         float focusUntil = -1.f;  // tools worked here: water gets priority
-        float waterDrift = 0.f, moistDrift = 0.f;
+        float waterDrift = 0.f, moistDrift = 0.f, soaked = 0.f;
+        float erodeDebt = 0.f;
         float maxH = 0.f;         // upper bound of h, for ray casts
         float maxWater = 10.f;    // deepest cell at the last scan
         double waterSum = -1.0;   // total depth when the water was last sent to the renderer
@@ -177,6 +183,7 @@ private:
         uint8_t wetLo[kBlock] = {}, wetHi[kBlock] = {}; // wet cells of each row, [lo, hi), local
         uint8_t runLo[kBlock] = {}, runHi[kBlock] = {}; // cells to compute: the wet ones and their neighbours
         uint8_t awake = 0, quiet = 0, processed = 0;
+        uint8_t soft = 0;         // something disturbed ground in it: running water can take it
         uint8_t settled = 0;      // dry and at its resting moisture: nothing to update until disturbed
     };
 
@@ -218,6 +225,14 @@ private:
     void LimitPass(int b, float dt);
     void MovePass(int b, float dt, float& maxChange, float& maxFlux);
     void FindRuns(int b);
+    void SoakBanks(int i, const float* cap);
+    // TerrainErosion.cpp
+    float* SiltOf(int soil);
+    double SiltMass() const;
+    void CarrySilt(float dt);
+    void ErodeAndSettle(float step);
+    float Scour(int i, float amount, Mix& out);
+    void Undercut(int j, int i, float amount);
 
     SoilModelUse materials;              // first: they cannot change from here on
     TerrainConfig cfg;
@@ -225,6 +240,12 @@ private:
     Grid g;
     // Water flux per unit width (qy has one row of padding first), outflow limiter, last depth change.
     std::vector<float> qx, qy, limit, dw;
+    // Soil in the water, kg/m2 per cell and soil. Made when a soil first gets into the water; pages never used cost nothing.
+    struct Freed { void operator()(float* p) const { std::free(p); } };
+    std::unique_ptr<float[], Freed> silt[kSoilCount];
+    std::vector<uint16_t> siltIn;        // per block: bit for every soil in its water
+    std::vector<int> carryList;
+    std::vector<float> carried;
     std::vector<uint8_t> queued, blocked;
     std::vector<int> queue, working, blockedCells;
     std::vector<Block> blocks;

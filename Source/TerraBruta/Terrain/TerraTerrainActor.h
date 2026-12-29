@@ -34,7 +34,7 @@ class TERRABRUTA_API ATerraTerrainActor : public AActor
 public:
     ATerraTerrainActor();
     // Game thread time since the reader last cleared it, for the measuring scenes.
-    struct FCost { double Soil = 0.0, Grass = 0.0, Debris = 0.0, Fx = 0.0, WorstSoil = 0.0, WorstGrass = 0.0; int32 SoilBuilds = 0, GrassBuilds = 0; };
+    struct FCost { double Soil = 0.0, Grass = 0.0, Debris = 0.0, Fx = 0.0, WorstSoil = 0.0, WorstGrass = 0.0; int32 SoilBuilds = 0, GrassBuilds = 0, Drops = 0; };
     FCost Cost;
 
 protected:
@@ -42,8 +42,10 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+    struct FSpray { FVector Pos, Flow; FLinearColor Tint; float Power; }; // where water falls and breaks up
     struct FChunk
     {
+        TArray<FSpray> Spray;
         int32 Stride = 0;            // cells per quad now on screen, 0 = not built yet
         uint32 SoilVersion = 0;      // version now on screen
         uint32 LookVersion = 0;
@@ -52,7 +54,7 @@ private:
         uint32 Topology = 0;         // of its rock faces, 0 = the plain grid
     };
     struct FGrassPatch { int32 Chunk = INDEX_NONE; uint32 SoilVersion = 0; double NextBuild = 0.0; bool bLitter = false, bPressed = false; };
-    struct FDustPuff { FVector Pos, Vel; FLinearColor Tint; float Age, Life, Size, Alpha, Stretch, Lean; };
+    struct FDustPuff { FVector Pos, Vel; FLinearColor Tint; float Age, Life, Size, Alpha, Stretch, Lean; bool bWater = false; };
     struct FCrumb { FVector Pos, Vel; float Radius, Rest, Moisture; uint32 Id; uint8 Soil; };
     static constexpr int32 kPieceShapes = 8;
     static constexpr int32 kPieceFloats = 4;
@@ -97,6 +99,8 @@ private:
     // TerraTerrainFx.cpp
     void SetupFx();
     void UpdateDust(float Dt, const FVector& View);
+    void EmitSpray(float Dt, const FVector& View);
+    float SprayCarry = 0.f;
     void UpdatePrints();
     void AddPuff(const FVector& Pos, const FVector& Vel, float Size, float Alpha, uint8 Soil, bool bWisp = false);
     void LayPrint(uint64 Key, const FVector& Centre, float Width, float Kind);

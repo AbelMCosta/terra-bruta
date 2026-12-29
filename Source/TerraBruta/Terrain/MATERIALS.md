@@ -173,3 +173,9 @@ use a pitch of 0.05 m in square blocks. Track: straight bars across, 12% of the 
 between. Drum: flat, only faint cross lines. Pattern normals are along the travel direction: rotate them by UV2
 into tangent space. Base colour = Color.RGB * lerp(1, 0.65, pattern). Roughness 0.85 dry to 0.3 wet.
 Opacity mask = Color.A * pattern (soft edges at x < 0.05 and x > 0.95) through `DitherTemporalAA`.
+
+## Water and wet soil (29/12; replaces what is said above about these channels)
+- Soil mesh: `UV2.y` = wet (1 under water or just out of it). Coal is now the fourth ore kind: `UV3.y / UV3.x` = 1.5. M_Volume keeps coal in `UV2.y`.
+- Water mesh: `UV0` flow m/s, `UV1` depth and speed, `UV2.xy` + `UV3.x` colour of the soil in the water, vertex colour R silt, G white water, B bog, A wet cell.
+- Dust mesh: `UV2.x` = 1 for spray (short soft distance).
+- Code and materials belong together: with the old M_Terrain wet ground is drawn as coal.

@@ -98,3 +98,19 @@ Falta: subida por passo com a maquina presa, terra em bancada nao solta no test_
 3. [x] Mota (VehicleBike.cpp): a derrapagem mede-se na roda de tras: 21 graus (eram 26). Quedas em montes 13 em 768 (eram 31 antes das alteracoes a mota).
 4. [ ] grain_vehicle: 2 falhas. Lama "in one heap": 3 de 8 posicoes passam (antes 0); ha um so monte, a verificacao conta a encosta junto do camiao. Mota: 2 quedas em 128 (antes 5).
 5. [ ] Falta medir no jogo: tempo por imagem e aspecto.
+
+## 29/12: agua que leva terra (ponto 11 do REVISAO) - NO PROJECTO, so nucleo
+1. [x] Erosao, transporte, deposito, margens minadas, margens que se molham (docs/ARQUITETURA.md). Copia anterior: %TEMP%\terra\before_water.
+2. [ ] test_water: 2 falhas (eram 7). Areia: 1,8 m de largura aos 60 s (pedido 2,5; a largura continua a crescer). Cascalho: o lado baixo nao alaga, a agua infiltra-se.
+3. [x] Chuva no mapa inteiro: mesmo tempo que antes e nenhuma terra mexida fora do que foi escavado (test_rain).
+4. [ ] Lama "in one heap" medida entre cristas (limite 0,10 m): 0,12 m com graos, ainda falha; sem graos passa.
+5. [ ] Falta: material (wet, silt, siltSoil, foam ja no TerrainVertex), tempo por imagem no jogo, terra em graos dentro da corrente.
+
+## 29/12: aspecto da agua e da terra molhada (ponto 11) - codigo e programa NO PROJECTO, materiais feitos so em ue_soil
+1. [x] Malhas e materiais (canais em MATERIALS.md), salpicos (`EmitSpray`), cena `-TerraBreach=<pasta>` (`TerraBreachScene`, `ShapeDam` em TerrainDam.cpp).
+2. [x] Blocos de malha que esperam passam a frente: o lago ja nao fica com degraus entre blocos.
+3. [x] Nucleo: resistencia calculada so onde o talude e ingreme; agua do solo em varias threads. Copia anterior: %TEMP%\terra\before_look.
+4. [ ] AO COPIAR: codigo e Content juntos (Terra\Terrain\M_Terrain, M_Water, M_Dust e Terra\Volume\M_Volume). Com o M_Terrain antigo a terra molhada aparece como carvao.
+5. [ ] A seguir: rastos em chao humido aparecem aos quadrados (char_shots\i5\seated.jpg, atras do buldozer). `wet` ja e suavizado (3x3) em BuildSoil; falta fazer o mesmo a moisture/compaction em `EncodeSoil` e desfiar o bordo no material.
+6. [ ] A seguir: salpicos quase nao se veem; espuma na brecha demasiado lisa; interior da brecha muito escuro; mais argila e areia por ver; cena: arvores caidas no lago e montes castanhos a volta.
+7. [ ] Thread do jogo na cheia 12-15 ms (4,5 ms parado), ja era assim antes: malhas 4,1 ms, o resto por medir.

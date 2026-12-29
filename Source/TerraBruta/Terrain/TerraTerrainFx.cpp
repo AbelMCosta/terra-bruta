@@ -130,8 +130,43 @@ void ATerraTerrainActor::AddPuff(const FVector& Pos, const FVector& Vel, float S
     Puffs.Add(P);
 }
 
+// Drops and mist where the stream falls: thrown up with the flow, falling back within a second.
+void ATerraTerrainActor::EmitSpray(float Dt, const FVector& View)
+{
+    constexpr double kSprayFar = 6500.0; // cm
+    constexpr int32 kMaxSpray = 130;
+    int32 Live = 0;
+    for (const FDustPuff& P : Puffs) { Live += P.bWater; }
+    for (const FChunk& C : Chunks)
+    {
+        if (C.Spray.Num() == 0 || FVector::DistSquared(C.Spray[0].Pos, View) > FMath::Square(kSprayFar + 1600.0)) { continue; }
+        SprayCarry += FMath::Min(C.Spray.Num() * 8.f, 110.f) * Dt;
+        for (; SprayCarry >= 1.f; SprayCarry -= 1.f)
+        {
+            const FSpray& S = C.Spray[Fx.RandHelper(C.Spray.Num())];
+            if (Live >= kMaxSpray || Puffs.Num() >= kMaxPuffs || FVector::DistSquared(S.Pos, View) > FMath::Square(kSprayFar)) { continue; }
+            const bool bMist = Fx.FRand() < 0.3f;
+            FDustPuff P;
+            P.bWater = true;
+            P.Pos = S.Pos + FVector(Fx.FRandRange(-20.f, 20.f), Fx.FRandRange(-20.f, 20.f), 2.f);
+            P.Vel = S.Flow * Fx.FRandRange(0.35f, 0.9f) + FVector(Fx.FRandRange(-45.f, 45.f), Fx.FRandRange(-45.f, 45.f), Fx.FRandRange(60.f, 210.f) * (0.5f + 0.5f * S.Power));
+            P.Tint = FMath::Lerp(FLinearColor(0.80f, 0.78f, 0.73f), S.Tint * 4.f, bMist ? 0.35f : 0.5f);
+            P.Age = 0.f;
+            P.Life = bMist ? Fx.FRandRange(0.5f, 0.9f) : Fx.FRandRange(0.3f, 0.6f);
+            P.Size = bMist ? Fx.FRandRange(26.f, 48.f) : Fx.FRandRange(7.f, 16.f);
+            P.Alpha = bMist ? 0.45f : 1.f;
+            P.Stretch = bMist ? 1.f : Fx.FRandRange(1.5f, 2.6f);
+            P.Lean = Fx.FRandRange(-0.3f, 0.3f);
+            Puffs.Add(P);
+            ++Live;
+            ++Cost.Drops;
+        }
+    }
+}
+
 void ATerraTerrainActor::UpdateDust(float Dt, const FVector& View)
 {
+    EmitSpray(Dt, View);
     const terra::ITerrain& T = World->Terrain();
     for (const TWeakObjectPtr<ATerraVehicleActor>& Weak : World->Vehicles())
     {
@@ -166,6 +201,13 @@ void ATerraTerrainActor::UpdateDust(float Dt, const FVector& View)
         FDustPuff& P = Puffs[I];
         P.Age += Dt;
         if (P.Age >= P.Life) { Puffs.RemoveAtSwap(I); continue; }
+        if (P.bWater)
+        {
+            P.Vel.Z -= (P.Stretch > 1.f ? 900.f : 420.f) * Dt;
+            P.Pos += P.Vel * Dt;
+            P.Size += (P.Stretch > 1.f ? 6.f : 30.f) * Dt;
+            continue;
+        }
         P.Vel = FMath::VInterpTo(P.Vel, Wind, Dt, 1.6f); // drag towards the wind
         P.Pos += P.Vel * Dt;
         P.Size += (P.Stretch > 1.f ? 22.f : 45.f) * Dt;
@@ -190,7 +232,7 @@ void ATerraTerrainActor::UpdateDust(float Dt, const FVector& View)
             Wide = Right * FMath::Cos(Angle) - Up * FMath::Sin(Angle);
         }
         const double Size = Q < Puffs.Num() ? P.Size : 0.0;
-        const float Fade = FMath::Min(P.Age * 6.f, 1.f) * FMath::Square(1.f - P.Age / P.Life);
+        const float Gone = P.Age / P.Life, Fade = P.bWater ? FMath::Min(P.Age * 25.f, 1.f) * (1.f - Gone * Gone) : FMath::Min(P.Age * 6.f, 1.f) * FMath::Square(1.f - Gone);
         FColor Color = P.Tint.ToFColor(false);
         Color.A = uint8(FMath::Clamp(P.Alpha * Fade, 0.f, 1.f) * 255.f);
         for (int32 K = 0; K < 4; ++K)
@@ -201,7 +243,8 @@ void ATerraTerrainActor::UpdateDust(float Dt, const FVector& View)
             Data.Normal[I] = To;
             Data.UV0[I] = FVector2D(U, V);
             Data.UV1[I] = FVector2D(P.Age / P.Life, P.Life); // Life is a stable random number per puff
-            Data.UV2[I] = Data.UV3[I] = FVector2D::ZeroVector;
+            Data.UV2[I] = FVector2D(P.bWater ? 1.0 : 0.0, 0.0);
+            Data.UV3[I] = FVector2D::ZeroVector;
             Data.Color[I] = Color;
         }
     }

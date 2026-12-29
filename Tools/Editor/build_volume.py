@@ -13,6 +13,10 @@ DEST = "/Game/Terra/Volume"
 
 # (what M_Terrain says, how often, what it becomes)
 CHANGES = [
+    # the volume has no water; its mesh still carries coal in UV2.y
+    ("float wetS = saturate(UV2.y);", 1, "float wetS = 0;"),
+    ("w[6] = ore * step(1.25, kind);", 1, "w[6] = UV2.y;"),
+    ("UV1.x + UV1.y + UV2.x + UV3.x", 1, "UV1.x + UV1.y + UV2.x + UV2.y + UV3.x"),
     # all three projections instead of the top and one side
     ("""for (int k = 0; k < 2; ++k)
         {

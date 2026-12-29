@@ -17,6 +17,25 @@ namespace
 constexpr double kChunkBudget = 0.0015;       // s of game thread per frame for soil and water meshes
 constexpr float kLodDistance[3] = {38.f, 85.f, 180.f}; // m: strides 1, 2, 4, then 8
 constexpr float kWetDepth = 0.003f;           // m, thinner films are only shown as wet soil
+
+// Soil in water scatters the light: a little paler than the wet soil itself. Linear.
+FVector SiltTint(uint8 Soil)
+{
+    switch (static_cast<terra::ESoil>(Soil))
+    {
+    case terra::ESoil::Sand: return FVector(0.130, 0.098, 0.064);
+    case terra::ESoil::Clay: return FVector(0.092, 0.058, 0.038);
+    case terra::ESoil::Gravel:
+    case terra::ESoil::Rubble:
+    case terra::ESoil::Bedrock: return FVector(0.115, 0.100, 0.080);
+    case terra::ESoil::Mud: return FVector(0.052, 0.038, 0.026);
+    case terra::ESoil::CoalOre: return FVector(0.05, 0.045, 0.042);
+    case terra::ESoil::IronOre: return FVector(0.165, 0.066, 0.034);
+    case terra::ESoil::CopperOre: return FVector(0.100, 0.135, 0.100);
+    case terra::ESoil::GoldOre: return FVector(0.200, 0.155, 0.090);
+    default: return FVector(0.064, 0.045, 0.030);
+    }
+}
 }
 
 void FTerraMeshData::SetNum(int32 N)
@@ -208,7 +227,9 @@ void ATerraTerrainActor::UpdateChunks(const FVector& View)
         const bool bWater = K.bWaterDirty && Now >= K.NextWater;
         if (bSoil || bWater)
         {
-            Work.Emplace(float(FVector::DistSquared2D(SoilMeshes[C]->GetComponentLocation() + FVector(Half, Half, 0.0), View)), C);
+            // Who waits moves up, or a flood nearby would keep the far half of a lake at its old level.
+            const double Waited = 1.0 + 3.0 * FMath::Max(0.0, Now - FMath::Max(K.NextWater, K.NextSoil));
+            Work.Emplace(float(FVector::DistSquared2D(SoilMeshes[C]->GetComponentLocation() + FVector(Half, Half, 0.0), View) / FMath::Square(Waited)), C);
         }
     }
     Work.Sort([](const TPair<float, int32>& A, const TPair<float, int32>& B) { return A.Key < B.Key; });
@@ -287,9 +308,9 @@ void ATerraTerrainActor::EncodeSoil(const terra::TerrainVertex& V, const float* 
     const auto At = [W](ESoil E) { return double(W[int32(E)]); };
     Data.UV0[I] = FVector2D(At(ESoil::Sand), At(ESoil::Clay));
     Data.UV1[I] = FVector2D(At(ESoil::Gravel) + 0.55 * At(ESoil::Rubble), At(ESoil::Mud)) /* fragmented rock: stones among gravel */;
-    Data.UV2[I] = FVector2D(At(ESoil::Bedrock) + 0.45 * At(ESoil::Rubble), At(ESoil::CoalOre));
-    // y / x tells the ore kind: 0 iron, 0.5 copper, 1 gold.
-    Data.UV3[I] = FVector2D(At(ESoil::IronOre) + At(ESoil::CopperOre) + At(ESoil::GoldOre), 0.5 * At(ESoil::CopperOre) + At(ESoil::GoldOre));
+    Data.UV2[I] = FVector2D(At(ESoil::Bedrock) + 0.45 * At(ESoil::Rubble), V.wet / 255.0);
+    // y / x tells the ore kind: 0 iron, 0.5 copper, 1 gold, 1.5 coal.
+    Data.UV3[I] = FVector2D(At(ESoil::IronOre) + At(ESoil::CopperOre) + At(ESoil::GoldOre) + At(ESoil::CoalOre), 0.5 * At(ESoil::CopperOre) + At(ESoil::GoldOre) + 1.5 * At(ESoil::CoalOre));
     Data.Color[I] = FColor(V.moisture, V.compaction, V.loose, V.grass);
 }
 
@@ -369,6 +390,9 @@ void ATerraTerrainActor::BuildSoil(int32 C, int32 Stride)
             if (Stride == 1) { Data.Position[I] += BrokenRim(V, P, X0 + X, Y0 + Y); }
             Data.Normal[I] = FVector((V[-1].height - V[1].height) * 100.f, (V[-P].height - V[P].height) * 100.f, 2.f * Step).GetSafeNormal();
             EncodeSoil(*V, &SoilShare[From * terra::kSoilCount], I);
+            // The edge of what was under water is a line of cells: spread it, so that the material can fray it.
+            const auto Wet = [V](int32 Off) { return double(V[Off].wet); };
+            Data.UV2[I].Y = (4.0 * Wet(0) + 2.0 * (Wet(-1) + Wet(1) + Wet(-P) + Wet(P)) + Wet(-P - 1) + Wet(-P + 1) + Wet(P - 1) + Wet(P + 1)) / (16.0 * 255.0);
             if (V->dir == 0 && Data.UV3[I].Y == 0.0) { Data.UV3[I].Y = -0.01; } // no tool has passed: the material draws no marks
             const float Angle = V->dir > 0 ? (V->dir - 1) / 254.f * UE_PI : 0.f;
             Data.Along[I] = FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
@@ -423,6 +447,7 @@ void ATerraTerrainActor::BuildWater(int32 C)
     for (const terra::TerrainVertex& V : Cells) { if (V.water > kWetDepth) { K.bWet = true; break; } }
     if (!K.bWet)
     {
+        K.Spray.Reset();
         if (WaterMeshes[C]) { WaterMeshes[C]->SetVisibility(false); }
         return;
     }
@@ -432,6 +457,8 @@ void ATerraTerrainActor::BuildWater(int32 C)
         WaterMeshes[C]->SetWorldLocation(SoilMeshes[C]->GetComponentLocation());
     }
     Data.SetNum(N * N);
+    K.Spray.Reset();
+    int32 Falling = 0;
     const float Step = Stride * Cell * 100.f;
     const auto Level = [](const terra::TerrainVertex& V) { return V.height + V.water; };
     for (int32 Y = 0; Y < N; ++Y)
@@ -463,13 +490,42 @@ void ATerraTerrainActor::BuildWater(int32 C)
             }
             Data.Position[I] = FVector(X * Step, Y * Step, Z * 100.f);
             Data.Normal[I] = Normal;
-            Data.UV0[I] = FVector2D(V->flowX, V->flowY);
-            Data.UV1[I] = FVector2D(V->water, FMath::Sqrt(V->flowX * V->flowX + V->flowY * V->flowY));
-            Data.UV2[I] = FVector2D::ZeroVector;
-            Data.UV3[I] = FVector2D::ZeroVector;
-            // Turbidity: water over fresh loose soil or mud is brown.
+            // Values of the wet cells around, or neighbouring cells would tear the pattern of the material apart.
+            double AlongX = 0.0, AlongY = 0.0, Foam = 0.0, Silt = 0.0, Depth = 0.0, All = 0.0, Tinted = 0.0;
+            FVector Tint = FVector::ZeroVector;
+            for (int32 Dy = -1; Dy <= 1; ++Dy)
+            {
+                for (int32 Dx = -1; Dx <= 1; ++Dx)
+                {
+                    const terra::TerrainVertex& Q = V[Dy * P + Dx];
+                    if (Q.water <= kWetDepth) { continue; }
+                    const double W = (2 - FMath::Abs(Dx)) * (2 - FMath::Abs(Dy)), S = W * (Q.silt + 0.01);
+                    All += W; AlongX += W * Q.flowX; AlongY += W * Q.flowY; Foam += W * Q.foam; Silt += W * Q.silt; Depth += W * Q.water;
+                    Tinted += S; Tint += S * SiltTint(Q.silt > 0 ? Q.siltSoil : Q.soil);
+                }
+            }
+            if (All > 0.0) { AlongX /= All; AlongY /= All; Foam /= All; Silt /= All; Depth /= All; Tint /= Tinted; }
+            const double Speed = FMath::Sqrt(AlongX * AlongX + AlongY * AlongY);
+            if (Speed > 0.4)
+            {
+                // Water that drops to the next cell breaks up.
+                const int32 Ahead = FMath::Abs(AlongX) > FMath::Abs(AlongY) ? (AlongX > 0.0 ? 1 : -1) : (AlongY > 0.0 ? P : -P);
+                const double Fall = V->water > kWetDepth && V[Ahead].water > kWetDepth ? (Level(*V) - Level(V[Ahead])) / (Stride * Cell) : 0.0;
+                Foam = FMath::Max(Foam, 255.0 * FMath::SmoothStep(0.12, 0.6, Fall) * FMath::Min(Speed / 1.5, 1.0));
+                if (Stride <= 2 && Fall > 0.10 && Foam > 70.0 && Speed > 1.0)
+                {
+                    const FSpray Spray{WaterMeshes[C]->GetComponentLocation() + FVector(X * Step, Y * Step, Z * 100.f), FVector(AlongX, AlongY, 0.0) * 100.0, FLinearColor(float(Tint.X), float(Tint.Y), float(Tint.Z)), float(FMath::Min(2.0 * Fall, 1.0) * Foam / 255.0)};
+                    ++Falling;
+                    if (K.Spray.Num() < 32) { K.Spray.Add(Spray); } else if (const int32 At = Fx.RandHelper(Falling); At < 32) { K.Spray[At] = Spray; }
+                }
+            }
+            Data.UV0[I] = FVector2D(AlongX, AlongY);
+            Data.UV1[I] = FVector2D(Depth, Speed);
+            Data.UV2[I] = FVector2D(Tint.X, Tint.Y);
+            Data.UV3[I] = FVector2D(Tint.Z, 0.0);
+            // Still water over fresh loose soil or mud is a bog.
             const bool bMud = V->soil == static_cast<uint8>(terra::ESoil::Mud);
-            Data.Color[I] = FColor(bMud ? 255 : V->loose, 0, 0, V->water > kWetDepth ? 255 : 0);
+            Data.Color[I] = FColor(uint8(Silt), uint8(Foam), bMud ? 255 : V->loose, V->water > kWetDepth ? 255 : 0);
         }
     }
     Data.Upload(WaterMeshes[C], 0, GridTriangles(Quads, false));
