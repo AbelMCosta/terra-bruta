@@ -320,6 +320,12 @@ void TerraSound::RunCheck(const FString& Folder)
         Turn(true);
         E.Append(OfMachine(Machine, 2.f));
         Switch(TEXT("switch_engine"), E, 2 * Rate, 5 * Rate);
+        FStereo V = OfMachine(Machine, 2.f);
+        Machine.TVol = 0.f;
+        V.Append(OfMachine(Machine, 3.f));
+        Machine.TVol = 1.f;
+        V.Append(OfMachine(Machine, 2.f));
+        Switch(TEXT("switch_machine_pause"), V, 2 * Rate, 5 * Rate);
     }
     UE_LOG(LogTerra, Display, TEXT("TERRA_SOUNDTEST %s"), bPass ? TEXT("PASS") : TEXT("FAIL"));
 }
@@ -338,6 +344,12 @@ void UTerraSoundscape::Act()
         int32 Playing = 0;
         for (TObjectIterator<UAudioComponent> It; It; ++It) { Playing += It->GetWorld() == GetWorld() && It->IsPlaying() ? 1 : 0; }
         UE_LOG(LogTerra, Display, TEXT("TERRA_SOUND after '%s': %d sounds playing in the engine, the mix is %s"), What, Playing, Player && Player->IsPlaying() ? TEXT("one of them") : TEXT("NOT PLAYING"));
+        if (const ATerraVehicleActor* Ride = Cast<ATerraVehicleActor>(PC->GetPawn()))
+        {
+            const UAudioComponent* Engine = Ride->FindComponentByClass<UAudioComponent>();
+            const terra::VehicleTelemetry Now = Ride->Core()->Telemetry();
+            UE_LOG(LogTerra, Display, TEXT("TERRA_SOUND machine: engine %s at %.0f rpm, %.1f m/s, driver %s, its sound %s"), Now.engineRunning ? TEXT("on") : TEXT("off"), Now.rpm, Now.speed, Ride->Driver() ? TEXT("seated") : TEXT("none"), !Engine ? TEXT("missing") : Engine->IsPlaying() ? TEXT("playing") : TEXT("STOPPED"));
+        }
         UE_LOG(LogTerra, Display, TEXT("TERRA_SOUND after '%s': went %.1f m"), What, FVector::Dist2D(PC->GetPawn()->GetActorLocation(), ActFrom) * 0.01);
         Report();
         ActFrom = PC->GetPawn()->GetActorLocation();

@@ -3,6 +3,7 @@
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "UI/TerraKeys.h"
 #include "UI/TerraUiSettings.h"
 #include "Vehicles/TerraVehicleActor.h"
 
@@ -25,13 +26,14 @@ void UTerraGameSubsystem::EndFirstSteps()
 
 FText UTerraGameSubsystem::FirstStepText() const
 {
+    using TerraKeys::Label;
     switch (FirstStep)
     {
-    case 0: return LOCTEXT("Enter", "Aproxima-te do buldózer e entra com F.");
-    case 1: return LOCTEXT("Push", "Baixa a lâmina com a seta para baixo\ne avança com W para empurrar terra.");
-    case 2: return LOCTEXT("Level", "Carrega em T: a lâmina segura a altura\nsozinha e o chão fica direito.");
-    case 3: return LOCTEXT("Stake", "Sai com F, compra uma estaca na loja (B) e\ncoloca-a. As estacas marcam a altura da estrada.");
-    case 4: return LOCTEXT("Mission", "Abre as missões com J e começa a primeira.");
+    case 0: return FText::Format(LOCTEXT("Enter", "Aproxima-te do buldózer e entra com [{0}]."), Label(ETerraKey::Use));
+    case 1: return FText::Format(LOCTEXT("Push", "Baixa a lâmina com [{0}]\ne avança com [{1}] para empurrar terra."), Label(ETerraKey::ToolDown), Label(ETerraKey::Forward));
+    case 2: return FText::Format(LOCTEXT("Level", "Carrega em [{0}]: a lâmina segura a altura\nsozinha e o chão fica direito."), Label(ETerraKey::Grade));
+    case 3: return FText::Format(LOCTEXT("Stake", "Sai com [{0}], compra uma estaca na loja [{1}] e\ncoloca-a. As estacas marcam a altura da estrada."), Label(ETerraKey::Use), Label(ETerraKey::Shop));
+    case 4: return FText::Format(LOCTEXT("Mission", "Abre as missões com [{0}] e começa a primeira."), Label(ETerraKey::Missions));
     default: return FText::GetEmpty();
     }
 }

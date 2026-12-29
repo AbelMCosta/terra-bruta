@@ -13,7 +13,7 @@ class STerraScreen;
 class SWidget;
 class UTerraGameSubsystem;
 
-enum class ETerraScreen : uint8 { Language, Main, Pause, Saves, Loads, Settings, Shop, Missions, Character, Map };
+enum class ETerraScreen : uint8 { Language, Main, Pause, Saves, Loads, Settings, Keys, Shop, Missions, Character, Map };
 
 struct FTerraNotice
 {

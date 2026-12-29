@@ -5,6 +5,7 @@
 
 #include "Game/TerraGameSubsystem.h"
 #include "InputActionValue.h"
+#include "UI/TerraKeys.h"
 
 #define LOCTEXT_NAMESPACE "TerraGrading"
 
@@ -81,7 +82,7 @@ void ATerraVehicleActor::OnGrade()
     if (Was == ETerraGrading::Off && GradeAt(Edge, Point, Normal))
     {
         Grading.Mode = ETerraGrading::Stakes;
-        Say(LOCTEXT("Stakes", "Nivelamento ligado: segue as estacas. T outra vez: manter a altura actual"));
+        Say(FText::Format(LOCTEXT("Stakes", "Nivelamento ligado: segue as estacas. {0} outra vez: manter a altura actual"), TerraKeys::Label(ETerraKey::Grade)));
         return;
     }
     const terra::Vec3 F = Machine->ModelTransform().rot.Rotate({ 1.f, 0.f, 0.f });
@@ -129,7 +130,7 @@ FText ATerraVehicleActor::GradingWord() const
 
 FText ATerraVehicleActor::GradingNote() const
 {
-    if (Grading.Mode == ETerraGrading::Off) { return LOCTEXT("NoteOff", "tecla T para ligar"); }
+    if (Grading.Mode == ETerraGrading::Off) { return FText::Format(LOCTEXT("NoteOff", "tecla {0} para ligar"), TerraKeys::Label(ETerraKey::Grade)); }
     if (Grading.bWaiting) { return LOCTEXT("NoteWait", "fora das estacas"); }
     if (Grading.Ease > 0.02f) { return LOCTEXT("NoteEase", "alivia: carga a mais"); }
     if (Grading.Mode == ETerraGrading::Stakes) { return LOCTEXT("NoteStakes", "segue as estacas"); }

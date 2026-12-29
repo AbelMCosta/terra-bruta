@@ -25,5 +25,6 @@ public:
     UPROPERTY(config) float HudScale = 1.f;          // 0.7..1.4
     UPROPERTY(config) bool bImperial = false;
     UPROPERTY(config) bool bFirstStepsDone = false;  // the guide for a new player was followed or hidden
+    UPROPERTY(config) TArray<FString> Keys;          // changed keys as "Id=Key" (UI/TerraKeys.h)
     UPROPERTY(config) FString Language;              // code from TerraLanguage; empty = not chosen yet
 };

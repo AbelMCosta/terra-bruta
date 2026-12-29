@@ -23,11 +23,6 @@ struct FTerraVehicleModel;
 struct FTerraSeatTouch;
 class UTextureRenderTarget2D;
 
-struct FTerraControl
-{
-    FText Action, Keys, Gamepad;
-};
-
 struct FInputActionValue;
 
 enum class ETerraGrading : uint8 { Off, Stakes, Hold };
@@ -59,6 +54,7 @@ public:
     // Where the controls hold the hands and feet of the driver now (left, right), in seat space, m. Follows the drawn levers.
     void Touch(FTerraSeatTouch (&Hands)[2], FTerraSeatTouch (&Feet)[2]) const;
     bool IsCabView() const { return bCabView; }
+    void MuteSound(); // while the game is paused, when this actor does not tick
     FTransform LeverPose(int32 Index) const; // checks
     float CabPitch() const;    // where the first-person view looks at first, degrees
     float ViewAngle() const;   // horizontal, degrees: wider in some cabs than the setting of the player
@@ -67,8 +63,6 @@ public:
     void MeasureHold(float (&Cm)[4]) const; // distance between what the visible hands and feet close on and the drawn control; negative: nothing to hold
     float ScreenMs() const { return ScreenCount > 0 ? float(1000.0 * ScreenSeconds / ScreenCount) : 0.f; } // average cost of redrawing one screen
 
-    // Controls of a machine, for the help and settings screens.
-    static TArray<FTerraControl> Controls(ETerraVehicle Type);
     void LookInCab(float Pitch, float Yaw) { if (!bCabView) { OnView(); } CamPitch = Pitch; CamYaw = Yaw; } // pictures and checks
     // TerraVehicleGrading.cpp: automatic levelling of the blade, its state in words for the HUD and the display, and the plane it follows.
     bool IsAutoGrade() const { return Grading.Mode != ETerraGrading::Off; }

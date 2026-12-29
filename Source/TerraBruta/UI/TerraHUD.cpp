@@ -4,6 +4,7 @@
 #include "STerraGameHud.h"
 #include "STerraMap.h"
 #include "STerraMenu.h"
+#include "STerraKeys.h"
 #include "STerraSettings.h"
 #include "STerraShop.h"
 #include "TerraUiSettings.h"
@@ -260,9 +261,9 @@ bool ATerraHUD::CloseWithKey(const FKey& Key)
         return false;
     }
     const ETerraScreen Top = Stack.Last();
-    if ((Key == EKeys::J && Top == ETerraScreen::Missions) || (Key == EKeys::B && Top == ETerraScreen::Shop)
-        || (Key == EKeys::M && Top == ETerraScreen::Map) || (Key == EKeys::K && Top == ETerraScreen::Character)
-        || (Key == EKeys::P && Top == ETerraScreen::Pause))
+    const auto Opens = [&Key, Top](ETerraKey K, ETerraScreen Screen) { return Top == Screen && TerraKeys::Get(K) == Key; };
+    if (Opens(ETerraKey::Missions, ETerraScreen::Missions) || Opens(ETerraKey::Shop, ETerraScreen::Shop) || Opens(ETerraKey::Map, ETerraScreen::Map)
+        || Opens(ETerraKey::Character, ETerraScreen::Character) || Opens(ETerraKey::Pause, ETerraScreen::Pause))
     {
         GoBack();
         return true;
@@ -296,6 +297,7 @@ TSharedRef<STerraScreen> ATerraHUD::MakeScreen(ETerraScreen Screen)
     switch (Screen)
     {
     case ETerraScreen::Settings: return SNew(STerraSettings, this);
+    case ETerraScreen::Keys: return SNew(STerraKeys, this);
     case ETerraScreen::Shop: return SNew(STerraShop, this);
     case ETerraScreen::Missions: return SNew(STerraMissions, this);
     case ETerraScreen::Character: return SNew(STerraCharEditor, this);
@@ -342,7 +344,7 @@ void ATerraHUD::ShowTop()
 
     // Shop, map, missions and the editor keep the world running (the preview needs to render).
     const bool bPause = bOpen && (Stack.Last() == ETerraScreen::Language || Stack.Last() == ETerraScreen::Main || Stack.Last() == ETerraScreen::Pause || Stack.Last() == ETerraScreen::Saves
-        || Stack.Last() == ETerraScreen::Loads || Stack.Last() == ETerraScreen::Settings);
+        || Stack.Last() == ETerraScreen::Loads || Stack.Last() == ETerraScreen::Settings || Stack.Last() == ETerraScreen::Keys);
     UGameplayStatics::SetGamePaused(this, bPause);
 
     if (bOpen)

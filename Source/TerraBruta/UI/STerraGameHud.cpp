@@ -11,6 +11,7 @@
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "UI/TerraKeys.h"
 
 #define LOCTEXT_NAMESPACE "TerraGameHud"
 
@@ -143,7 +144,8 @@ int32 STerraGameHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const
             const FText Bank = FText::AsNumber(FMath::RoundToInt32(Stake.Rotator().Roll));
             P.Box(FVector2f(Size.X * 0.5f - 400.f, Size.Y * 0.61f), FVector2f(800.f, 68.f), FLinearColor::White, TerraTheme::PanelBrush());
             P.Text(FVector2f(Size.X * 0.5f, Size.Y * 0.61f + 8.f), FText::Format(LOCTEXT("StakeState", "Estaca: {0} m em relação ao solo  ·  inclinação {1}°"), Height, Bank).ToString(), TerraTheme::Body, TerraTheme::Accent, true, 0.5f);
-            P.Text(FVector2f(Size.X * 0.5f, Size.Y * 0.61f + 38.f), LOCTEXT("StakeKeys", "[PgUp / PgDn] altura   [ ,  / . ] inclinação   [Shift] mover todas   [Del] remover").ToString(), TerraTheme::Caption, TerraTheme::Text, false, 0.5f);
+            P.Text(FVector2f(Size.X * 0.5f, Size.Y * 0.61f + 38.f), FText::Format(LOCTEXT("StakeKeys", "[{0} / {1}] altura   [{2} / {3}] inclinação   [{4}] mover todas   [{5}] remover"), TerraKeys::Label(ETerraKey::Raise), TerraKeys::Label(ETerraKey::Lower),
+                TerraKeys::Label(ETerraKey::BankLeft), TerraKeys::Label(ETerraKey::BankRight), TerraKeys::Label(ETerraKey::Run), TerraKeys::Label(ETerraKey::Remove)).ToString(), TerraTheme::Caption, TerraTheme::Text, false, 0.5f);
         }
         if (Game->RaceTime() >= 0.f)
         {
@@ -161,7 +163,7 @@ int32 STerraGameHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const
     {
         if (const ATerraVehicleActor* Near = Walker->NearestVehicle())
         {
-            const FText Prompt = FText::Format(LOCTEXT("Enter", "[F]  /  Y (comando): entrar em {0}"), TerraTheme::VehicleName(Near->VehicleType));
+            const FText Prompt = FText::Format(LOCTEXT("Enter", "[{0}]  /  Y (comando): entrar em {1}"), TerraKeys::Label(ETerraKey::Use), TerraTheme::VehicleName(Near->VehicleType));
             P.Box(FVector2f(Size.X * 0.5f - 260.f, Size.Y * 0.72f), FVector2f(520.f, 44.f), FLinearColor::White, TerraTheme::PanelBrush());
             P.Text(FVector2f(Size.X * 0.5f, Size.Y * 0.72f + 10.f), Prompt.ToString(), TerraTheme::Body, TerraTheme::Text, true, 0.5f);
         }
@@ -253,7 +255,7 @@ void STerraGameHud::PaintMissions(FTerraPainter& P, const FVector2f& Size, float
         Step.ToString().ParseIntoArrayLines(Lines);
         P.Box(FVector2f(Left, Y), FVector2f(410.f, 44.f + 20.f * Lines.Num()), FLinearColor::White, TerraTheme::PanelBrush());
         P.Text(FVector2f(Left + 12.f, Y + 6.f), FText::Format(LOCTEXT("FirstSteps", "Primeiros passos {0} / {1}"), FText::AsNumber(Game->FirstStep + 1), FText::AsNumber(UTerraGameSubsystem::FirstSteps)).ToString(), TerraTheme::Body, TerraTheme::Accent, true);
-        P.Text(FVector2f(Left + 398.f, Y + 9.f), LOCTEXT("HideGuide", "N: esconder").ToString(), TerraTheme::Caption, TerraTheme::Dim, false, 1.f);
+        P.Text(FVector2f(Left + 398.f, Y + 9.f), FText::Format(LOCTEXT("HideGuide", "{0}: esconder"), TerraKeys::Label(ETerraKey::HideGuide)).ToString(), TerraTheme::Caption, TerraTheme::Dim, false, 1.f);
         for (int32 L = 0; L < Lines.Num(); ++L) { P.Text(FVector2f(Left + 12.f, Y + 32.f + 20.f * L), Lines[L], TerraTheme::Caption, TerraTheme::Text); }
         Y += 50.f + 20.f * Lines.Num();
     }
@@ -413,7 +415,7 @@ void STerraGameHud::PaintMachine(FTerraPainter& P, ATerraVehicleActor* Vehicle, 
         const FVector2f At = bCab ? FVector2f(Left, 226.f) : FVector2f(X, Y - 66.f);
         P.Box(At, FVector2f(300.f, 62.f), FLinearColor::White, TerraTheme::PanelBrush());
         P.Box(At, FVector2f(8.f, 62.f), Lamp);
-        P.Text(At + FVector2f(18.f, 6.f), LOCTEXT("AutoLevel", "Nivelamento [T]").ToString(), TerraTheme::Caption, TerraTheme::Text);
+        P.Text(At + FVector2f(18.f, 6.f), FText::Format(LOCTEXT("AutoLevel", "Nivelamento [{0}]"), TerraKeys::Label(ETerraKey::Grade)).ToString(), TerraTheme::Caption, TerraTheme::Text);
         P.Text(At + FVector2f(290.f, 4.f), Vehicle->GradingWord().ToString(), TerraTheme::Body, bOn ? Lamp : TerraTheme::Dim, true, 1.f);
         P.Text(At + FVector2f(18.f, 36.f), Vehicle->GradingNote().ToString(), TerraTheme::Caption, bOn ? TerraTheme::Text : TerraTheme::Dim);
     }

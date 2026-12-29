@@ -24,6 +24,7 @@ private:
     FLanding Landings[3];
     int32 NextLanding = 0;
     float Link = 0.f, LinkNext = 1.f, Soft = 0.f, Roll = 0.f, Roll2 = 0.f, Squeak = 0.f, SqueakGoal = 0.f;
+    float Vol = 0.f;
     uint32 Seed = 0x2545F491u;
 };
 
@@ -35,6 +36,7 @@ public:
     void Setup(ETerraVehicle Type);
     // Every frame. Rpm 0 = engine off.
     void Update(float Rpm, float Load, float Hydraulics, float Speed, float Digging, float Impact, float SoftGround, float Volume);
+    void Mute() { if (Synth) { Synth->TVol.store(0.f, std::memory_order_relaxed); } } // fades out; the next Update brings it back
     bool IsSilent() const { return !Synth || Synth->Level.load(std::memory_order_relaxed) < 0.001f; }
 
     UPROPERTY() TObjectPtr<USoundWaveProcedural> Wave;

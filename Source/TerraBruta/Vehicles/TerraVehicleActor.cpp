@@ -365,6 +365,7 @@ void ATerraVehicleActor::BuildVisuals()
         Audio = NewObject<UAudioComponent>(this);
         Audio->SetupAttachment(Root);
         Audio->bAutoActivate = false;
+    Audio->bIsUISound = true; // the engine cuts a paused voice without a fade; TerraSoundscape fades it instead
         Audio->bOverrideAttenuation = true;
         Audio->AttenuationOverrides.bAttenuate = true;
         Audio->AttenuationOverrides.bSpatialize = true;
@@ -801,6 +802,8 @@ void ATerraVehicleActor::UpdateSmoke(float Dt)
     SmokeMesh->SetMaterial(0, Materials[TerraVeh::SmokeMat]);
 }
 
+void ATerraVehicleActor::MuteSound() { if (Sound) { Sound->Mute(); } }
+
 void ATerraVehicleActor::UpdateSound(float Dt)
 {
     if (!Sound || !Audio) { return; }
@@ -811,8 +814,12 @@ void ATerraVehicleActor::UpdateSound(float Dt)
         if (E.a == Body || E.b == Body) { Impact = FMath::Max(Impact, FMath::Clamp(E.impulse / 20000.f, 0.f, 1.f)); }
     }
     const terra::Vec3 Here = Machine->ModelTransform().pos;
-    const terra::TerrainSample Under = GetWorld()->GetSubsystem<UTerraWorldSubsystem>()->Terrain().Sample(Here.x, Here.y);
-    const float Soft = FMath::Clamp(1.f - Under.compaction + 0.5f * Under.moisture, 0.f, 1.f);
+    // One cell as drawn: ITerrain::Sample would also map the heaps of loose grains, milliseconds when there are many.
+    const terra::ITerrain& Ground = GetWorld()->GetSubsystem<UTerraWorldSubsystem>()->Terrain();
+    const terra::Vec3 Corner = Ground.Origin();
+    terra::TerrainVertex Under;
+    terra::ReadTerrainPatch(Ground, FMath::RoundToInt((Here.x - Corner.x) / Ground.CellSize()), FMath::RoundToInt((Here.y - Corner.y) / Ground.CellSize()), 1, 1, 1, &Under);
+    const float Soft = FMath::Clamp(1.f - Under.compaction / 255.f + 0.5f * Under.moisture / 255.f, 0.f, 1.f);
     const bool bOn = T.engineRunning && Driver() != nullptr;
     Sound->Update(bOn ? T.rpm : 0.f, T.engineLoad, T.hydraulicPressure, T.speed, FMath::Clamp(T.bladeForce / 120000.f, 0.f, 1.f), Impact, Soft, FMath::Square(UTerraUiSettings::Get().MachineVolume));
     Impact = FMath::Max(0.f, Impact - Dt * 6.f);

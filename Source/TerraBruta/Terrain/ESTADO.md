@@ -90,3 +90,11 @@ Falta: subida por passo com a maquina presa, terra em bancada nao solta no test_
 2. [x] Torroes assentes desfazem-se aos poucos (`CrumbleClod`): antes uma coluna podia subir 1,1 m num passo.
 3. [ ] test_blade: ainda cerca de 20 falhas (eram 30); taludes ja passam. Trabalho em %TEMP%\terra\work, nao aterrado.
 4. [ ] Imagem de 400 ms: nao aparece nas corridas de tempos; falta a corrida com imagens.
+
+## 29/12: terra que salta diante da lamina (pontos 5, 7 e 8 do REVISAO) - NO PROJECTO, so nucleo
+1. [x] GrainSolve, GrainTools, GrainExchange, GrainSim.h, TerrainClods, TerrainImpl.h; causas e regras em docs/ARQUITETURA.md. Copia anterior: %TEMP%\terra\before_r5.
+2. [ ] test_blade continua com 9 falhas em 39 (codigo antigo com o mesmo teste: tambem 9): saltos ate 0,26 m (antes 0,88; limite 0,10), velocidade a mais 0,51 (antes 1,00; limite 0,50).
+   O teste passou a dar um passo de graos por imagem, como o jogo. BLADE_OLD=1 mede como antes: 18 falhas (antes 22).
+3. [x] Mota (VehicleBike.cpp): a derrapagem mede-se na roda de tras: 21 graus (eram 26). Quedas em montes 13 em 768 (eram 31 antes das alteracoes a mota).
+4. [ ] grain_vehicle: 2 falhas. Lama "in one heap": 3 de 8 posicoes passam (antes 0); ha um so monte, a verificacao conta a encosta junto do camiao. Mota: 2 quedas em 128 (antes 5).
+5. [ ] Falta medir no jogo: tempo por imagem e aspecto.

@@ -21,11 +21,6 @@ foreach ($f in Get-ChildItem "$root\Source\TerraBruta" -Recurse -Include *.cpp, 
     $got = [regex]::Matches($t, "\bLOCTEXT\(\s*$lit\s*,\s*$lit\s*\)|NSLOCTEXT\(\s*$lit\s*,\s*$lit\s*,\s*$lit\s*\)").Count
     if ($all -ne $got) { "UNREADABLE text in $($f.Name): $got of $all collected"; $bad++ }
 }
-# Key names in the vehicle control list: the Portuguese text is its own key. Those with no word to translate are left out.
-$keys = [IO.File]::ReadAllText("$root\Source\TerraBruta\Vehicles\TerraVehicleInput.cpp")
-foreach ($m in [regex]::Matches($keys, "Add\(LOCTEXT\($lit, $lit\), TEXT\($lit\), TEXT\($lit\)\)")) {
-    foreach ($k in $m.Groups[3].Value, $m.Groups[4].Value) { if ($k -cmatch '[a-z]{2}') { Add-Text 'TerraKeys' $k $k 'TerraVehicleInput.cpp' } }
-}
 $game = [IO.File]::ReadAllText("$root\Data\game.json") | ConvertFrom-Json
 foreach ($i in $game.shop.PSObject.Properties) {
     Add-Text 'TerraItems' "$($i.Name).name" $i.Value.name 'game.json'

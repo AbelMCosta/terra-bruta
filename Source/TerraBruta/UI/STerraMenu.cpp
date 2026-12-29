@@ -1,6 +1,7 @@
 #include "STerraMenu.h"
 
 #include "TerraHUD.h"
+#include "TerraKeys.h"
 #include "TerraTheme.h"
 
 #include "Game/TerraGameSubsystem.h"
@@ -82,7 +83,7 @@ void STerraMenu::Construct(const FArguments& InArgs, ATerraHUD* InHud)
         for (int32 Slot = bSave ? 1 : 0; Slot <= (bSave ? LastManualSlot : UTerraGameSubsystem::AutosaveSlot); ++Slot)
         {
             const bool bUsed = Game && Game->HasSave(Slot);
-            const FText SlotName = Slot == 0 ? LOCTEXT("Quick", "Gravação rápida (F5)")
+            const FText SlotName = Slot == 0 ? FText::Format(LOCTEXT("Quick", "Gravação rápida ({0})"), TerraKeys::Label(ETerraKey::QuickSave))
                 : Slot == UTerraGameSubsystem::AutosaveSlot ? LOCTEXT("Autosave", "Gravação automática")
                 : FText::Format(LOCTEXT("Slot", "Ranhura {0}"), Slot);
             const FText Label = FText::Format(LOCTEXT("SlotLine", "{0}: {1}"), SlotName,
@@ -160,6 +161,7 @@ void STerraMenu::Construct(const FArguments& InArgs, ATerraHUD* InHud)
         AddButton(LOCTEXT("Load", "Carregar jogo"), Open(ETerraScreen::Loads), true);
         AddButton(LOCTEXT("Character", "Personagem"), Open(ETerraScreen::Character), true);
         AddButton(LOCTEXT("Settings", "Definições"), Open(ETerraScreen::Settings), true);
+        AddButton(LOCTEXT("Keys", "Teclas"), Open(ETerraScreen::Keys), true);
         if (bTitle)
         {
             AddButton(LOCTEXT("Language", "Idioma (Language)"), Open(ETerraScreen::Language), true);
@@ -176,7 +178,7 @@ void STerraMenu::Construct(const FArguments& InArgs, ATerraHUD* InHud)
         }), true);
     }
 
-    BuildFrame(InHud, Title, List, FVector2D(520.0, 600.0));
+    BuildFrame(InHud, Title, List, FVector2D(520.0, 640.0));
 }
 
 FReply STerraMenu::OnKeyDown(const FGeometry& Geo, const FKeyEvent& Event)

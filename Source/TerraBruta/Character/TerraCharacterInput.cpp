@@ -8,6 +8,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "UI/TerraKeys.h"
 #include "UI/TerraUiSettings.h"
 
 namespace
@@ -17,9 +18,9 @@ enum EAct { ActMove, ActLook, ActStick, ActRun, ActRunToggle, ActCrouch, ActCrou
 
 void ATerraCharacter::BuildInput()
 {
-    if (Context) { return; }
-    Context = NewObject<UInputMappingContext>(this, TEXT("IMC_OnFoot"));
-    for (int32 I = 0; I < ActCount; ++I)
+    if (!Context) { Context = NewObject<UInputMappingContext>(this, TEXT("IMC_OnFoot")); }
+    Context->UnmapAll(); // mapped again each time: the player may have changed keys
+    for (int32 I = Actions.Num(); I < ActCount; ++I)
     {
         UInputAction* Action = NewObject<UInputAction>(this);
         Action->ValueType = (I == ActMove || I == ActLook || I == ActStick) ? EInputActionValueType::Axis2D
@@ -29,6 +30,7 @@ void ATerraCharacter::BuildInput()
     // Move: X = right, Y = forward.
     auto Key = [this](EAct Act, const FKey& K, bool bToY = false, bool bNegate = false)
     {
+        if (!K.IsValid()) { return; }
         FEnhancedActionKeyMapping& Mapping = Context->MapKey(Actions[Act], K);
         if (bToY)
         {
@@ -46,21 +48,21 @@ void ATerraCharacter::BuildInput()
         Dead->Type = EDeadZoneType::Radial;
         Mapping.Modifiers.Add(Dead);
     };
-    Key(ActMove, EKeys::W, true);
-    Key(ActMove, EKeys::S, true, true);
-    Key(ActMove, EKeys::D);
-    Key(ActMove, EKeys::A, false, true);
+    Key(ActMove, TerraKeys::Get(ETerraKey::Forward), true);
+    Key(ActMove, TerraKeys::Get(ETerraKey::Back), true, true);
+    Key(ActMove, TerraKeys::Get(ETerraKey::Right));
+    Key(ActMove, TerraKeys::Get(ETerraKey::Left), false, true);
     Stick(ActMove, EKeys::Gamepad_Left2D);
     Key(ActLook, EKeys::Mouse2D);
     Stick(ActStick, EKeys::Gamepad_Right2D);
-    Key(ActRun, EKeys::LeftShift);
+    Key(ActRun, TerraKeys::Get(ETerraKey::Run));
     Key(ActRunToggle, EKeys::Gamepad_LeftThumbstick);
-    Key(ActCrouch, EKeys::LeftControl);
-    Key(ActCrouchToggle, EKeys::C);
+    Key(ActCrouch, TerraKeys::Get(ETerraKey::Crouch));
+    Key(ActCrouchToggle, TerraKeys::Get(ETerraKey::CrouchToggle));
     Key(ActCrouchToggle, EKeys::Gamepad_FaceButton_Right);
-    Key(ActJump, EKeys::SpaceBar);
+    Key(ActJump, TerraKeys::Get(ETerraKey::Jump));
     Key(ActJump, EKeys::Gamepad_FaceButton_Bottom);
-    Key(ActCamera, EKeys::V);
+    Key(ActCamera, TerraKeys::Get(ETerraKey::View));
     Key(ActCamera, EKeys::Gamepad_RightThumbstick);
     Key(ActZoom, EKeys::MouseWheelAxis);
 }

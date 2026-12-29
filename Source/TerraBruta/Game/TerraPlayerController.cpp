@@ -10,6 +10,7 @@
 #include "InputMappingContext.h"
 #include "TerraWorldSubsystem.h"
 #include "UI/TerraHUD.h"
+#include "UI/TerraKeys.h"
 #include "Vehicles/TerraVehicleActor.h"
 
 UTerraGameSubsystem* ATerraPlayerController::Game() const { return GetWorld()->GetSubsystem<UTerraGameSubsystem>(); }
@@ -26,39 +27,53 @@ void ATerraPlayerController::SetupInputComponent()
     }
     MenuKeys = NewObject<UInputMappingContext>(this);
     PlaceKeys = NewObject<UInputMappingContext>(this);
-
-    auto Add = [this](UInputMappingContext* Context, std::initializer_list<FKey> Keys, bool bWhenPaused)
-    {
-        UInputAction* A = NewObject<UInputAction>(this);
-        A->bTriggerWhenPaused = bWhenPaused;
-        for (const FKey& K : Keys) { Context->MapKey(A, K); }
-        Actions.Add(A);
-        return A;
-    };
-    using TC = ATerraPlayerController;
-    Input->BindAction(Add(MenuKeys, { EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right }, true), ETriggerEvent::Started, this, &TC::OnPauseKey);
-    Input->BindAction(Add(MenuKeys, { EKeys::B }, false), ETriggerEvent::Started, this, &TC::OnShopKey);
-    Input->BindAction(Add(MenuKeys, { EKeys::J }, false), ETriggerEvent::Started, this, &TC::OnMissionsKey);
-    Input->BindAction(Add(MenuKeys, { EKeys::M, EKeys::Gamepad_Special_Left }, false), ETriggerEvent::Started, this, &TC::OnMapKey);
-    Input->BindAction(Add(MenuKeys, { EKeys::K }, false), ETriggerEvent::Started, this, &TC::OnEditorKey);
-    Input->BindAction(Add(MenuKeys, { EKeys::F, EKeys::Gamepad_FaceButton_Top }, false), ETriggerEvent::Started, this, &TC::OnUseKey);
-    Input->BindAction(Add(MenuKeys, { EKeys::G }, false), ETriggerEvent::Started, this, &TC::OnTowKey);
-    Input->BindAction(Add(MenuKeys, { EKeys::R }, false), ETriggerEvent::Started, this, &TC::OnRefuelKey);
-    Input->BindAction(Add(MenuKeys, { EKeys::F5 }, false), ETriggerEvent::Started, this, &TC::OnQuickSave);
-    Input->BindAction(Add(MenuKeys, { EKeys::N }, false), ETriggerEvent::Started, this, &TC::OnHideGuide);
-    Input->BindAction(Add(MenuKeys, { EKeys::F9 }, false), ETriggerEvent::Started, this, &TC::OnQuickLoad);
-    Input->BindAction(Add(MenuKeys, { EKeys::Delete }, false), ETriggerEvent::Started, this, &TC::OnRemoveKey);
-
-    Input->BindAction(Add(PlaceKeys, { EKeys::LeftMouseButton, EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom }, false), ETriggerEvent::Started, this, &TC::OnConfirm);
-    Input->BindAction(Add(PlaceKeys, { EKeys::RightMouseButton, EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right }, false), ETriggerEvent::Started, this, &TC::OnCancel);
-    Input->BindAction(Add(PlaceKeys, { EKeys::LeftBracket, EKeys::Gamepad_DPad_Left }, false), ETriggerEvent::Started, this, &TC::OnRotateLeft);
-    Input->BindAction(Add(PlaceKeys, { EKeys::RightBracket, EKeys::Gamepad_DPad_Right }, false), ETriggerEvent::Started, this, &TC::OnRotateRight);
-    Input->BindAction(Add(PlaceKeys, { EKeys::PageUp, EKeys::Gamepad_DPad_Up }, false), ETriggerEvent::Started, this, &TC::OnRaise);
-    Input->BindAction(Add(PlaceKeys, { EKeys::PageDown, EKeys::Gamepad_DPad_Down }, false), ETriggerEvent::Started, this, &TC::OnLower);
-    Input->BindAction(Add(PlaceKeys, { EKeys::Comma }, false), ETriggerEvent::Started, this, &TC::OnBankLeft);
-    Input->BindAction(Add(PlaceKeys, { EKeys::Period }, false), ETriggerEvent::Started, this, &TC::OnBankRight);
+    MapKeys(Input);
+    TerraKeys::Changed().AddUObject(this, &ATerraPlayerController::KeysChanged);
 }
 
+// Creates and binds the actions the first time (with Input), and gives them the keys of the player each time.
+void ATerraPlayerController::MapKeys(UEnhancedInputComponent* Input)
+{
+    using TC = ATerraPlayerController;
+    struct FRow { ETerraKey Key; void (TC::*Do)(); FKey Fixed[2]; bool bPlace, bPaused; };
+    const FRow Rows[] = {
+        { ETerraKey::Pause, &TC::OnPauseKey, { EKeys::Escape, EKeys::Gamepad_Special_Right }, false, true },
+        { ETerraKey::Shop, &TC::OnShopKey }, { ETerraKey::Missions, &TC::OnMissionsKey }, { ETerraKey::Map, &TC::OnMapKey, { EKeys::Gamepad_Special_Left } },
+        { ETerraKey::Character, &TC::OnEditorKey }, { ETerraKey::Use, &TC::OnUseKey, { EKeys::Gamepad_FaceButton_Top } }, { ETerraKey::Tow, &TC::OnTowKey },
+        { ETerraKey::Refuel, &TC::OnRefuelKey }, { ETerraKey::QuickSave, &TC::OnQuickSave }, { ETerraKey::QuickLoad, &TC::OnQuickLoad },
+        { ETerraKey::HideGuide, &TC::OnHideGuide }, { ETerraKey::Remove, &TC::OnRemoveKey },
+        { ETerraKey::Confirm, &TC::OnConfirm, { EKeys::LeftMouseButton, EKeys::Gamepad_FaceButton_Bottom }, true },
+        { ETerraKey::Cancel, &TC::OnCancel, { EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Right }, true },
+        { ETerraKey::RotateLeft, &TC::OnRotateLeft, { EKeys::Gamepad_DPad_Left }, true }, { ETerraKey::RotateRight, &TC::OnRotateRight, { EKeys::Gamepad_DPad_Right }, true },
+        { ETerraKey::Raise, &TC::OnRaise, { EKeys::Gamepad_DPad_Up }, true }, { ETerraKey::Lower, &TC::OnLower, { EKeys::Gamepad_DPad_Down }, true },
+        { ETerraKey::BankLeft, &TC::OnBankLeft, {}, true }, { ETerraKey::BankRight, &TC::OnBankRight, {}, true },
+    };
+    MenuKeys->UnmapAll();
+    PlaceKeys->UnmapAll();
+    for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Rows)); ++I)
+    {
+        const FRow& R = Rows[I];
+        if (Input)
+        {
+            UInputAction* A = NewObject<UInputAction>(this);
+            A->bTriggerWhenPaused = R.bPaused;
+            Actions.Add(A);
+            Input->BindAction(A, ETriggerEvent::Started, this, R.Do);
+        }
+        for (const FKey& K : { TerraKeys::Get(R.Key), R.Fixed[0], R.Fixed[1] })
+        {
+            if (K.IsValid()) { (R.bPlace ? PlaceKeys : MenuKeys)->MapKey(Actions[I], K); }
+        }
+    }
+}
+
+void ATerraPlayerController::KeysChanged()
+{
+    if (!MenuKeys) { return; }
+    MapKeys(nullptr);
+    if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer())) { Sub->RequestRebuildControlMappings(); }
+    if (GetPawn()) { GetPawn()->PawnClientRestart(); } // maps its own controls again
+}
 void ATerraPlayerController::BeginPlay()
 {
     Super::BeginPlay();
@@ -109,14 +124,14 @@ void ATerraPlayerController::TickStakes(UTerraGameSubsystem& G, float DeltaTime)
     {
         return float(IsInputKeyDown(Up) || IsInputKeyDown(PadUp)) - float(IsInputKeyDown(Down) || IsInputKeyDown(PadDown));
     };
-    const float Lift = Axis(EKeys::PageUp, EKeys::PageDown, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down);
-    const float Bank = Axis(EKeys::Period, EKeys::Comma, EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Left);
+    const float Lift = Axis(TerraKeys::Get(ETerraKey::Raise), TerraKeys::Get(ETerraKey::Lower), EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down);
+    const float Bank = Axis(TerraKeys::Get(ETerraKey::BankRight), TerraKeys::Get(ETerraKey::BankLeft), EKeys::Gamepad_DPad_Right, EKeys::Gamepad_DPad_Left);
     if (Lift == 0.f && Bank == 0.f) { StakeHold = 0.f; return; }
     // One step at the press; held, after 0.4 s, ten steps a second.
     const float Before = StakeHold;
     StakeHold += DeltaTime;
     const int32 Steps = Before == 0.f ? 1 : FMath::Max(0, FMath::FloorToInt32((StakeHold - 0.4f) * 10.f)) - FMath::Max(0, FMath::FloorToInt32((Before - 0.4f) * 10.f));
-    if (Steps > 0) { G.MoveStake(G.AimedStake, 0.05f * Lift * Steps, Bank * Steps, IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift) || IsInputKeyDown(EKeys::Gamepad_LeftShoulder)); }
+    if (Steps > 0) { G.MoveStake(G.AimedStake, 0.05f * Lift * Steps, Bank * Steps, IsInputKeyDown(TerraKeys::Get(ETerraKey::Run)) || IsInputKeyDown(EKeys::Gamepad_LeftShoulder)); }
 }
 
 void ATerraPlayerController::SetMenuOpen(bool bOpen)

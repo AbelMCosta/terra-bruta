@@ -107,5 +107,5 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - **11 (água que escava):** começado.
 - **12 (primeiros passos):** feito; falta vê-lo jogado do início ao fim.
 - **15 (sons):** no jogo; ninguém os ouviu ainda.
-- **16 (mudar as teclas):** começado.
+- **16 (mudar as teclas):** feito: 46 ações, aviso de tecla repetida, repor as de origem; brilho da imagem nas definições. O comando e as alavancas no rato não mudam.
 - **21 (compilar de novo):** corrigido com `bUseUnity = false`.

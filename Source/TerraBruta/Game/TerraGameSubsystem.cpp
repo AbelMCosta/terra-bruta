@@ -14,6 +14,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "TerraWorldSubsystem.h"
+#include "UI/TerraKeys.h"
 #include "Terrain/TerraGrains.h"
 #include "Vehicles/TerraVehicleActor.h"
 
@@ -122,7 +123,7 @@ bool UTerraGameSubsystem::Buy(FName ItemId)
             : ItemId == TEXT("Pump") ? ETerraPlaceable::Pump : ETerraPlaceable::Stake;
         Ghost = SpawnPlaceable(static_cast<uint8>(Type), FTransform(PoiLocation(terra::MapPoi::Depot)), false);
         if (Ghost) { Ghost->Build(Type, true); Ghost->SetActorHiddenInGame(true); }
-        Notify(LOCTEXT("PlaceHelp", "Posiciona: clique/Enter confirma, botão direito cancela, [ ] roda."));
+        Notify(FText::Format(LOCTEXT("PlaceHelp", "Posiciona: clique/{0} confirma, botão direito cancela, {1} {2} roda."), TerraKeys::Label(ETerraKey::Confirm), TerraKeys::Label(ETerraKey::RotateLeft), TerraKeys::Label(ETerraKey::RotateRight)));
         return true;
     }
     if (NumMachines() >= MaxMachines)
@@ -135,7 +136,7 @@ bool UTerraGameSubsystem::Buy(FName ItemId)
     Delivered = V;
     Balance -= Total;
     OnMoney.Broadcast(Balance);
-    Notify(FText::Format(LOCTEXT("Delivered", "{0} entregue no estaleiro: segue a marca no ecrã ou vê o mapa (M)."), Item->Name));
+    Notify(FText::Format(LOCTEXT("Delivered", "{0} entregue no estaleiro: segue a marca no ecrã ou vê o mapa ({1})."), Item->Name, TerraKeys::Label(ETerraKey::Map)));
     return true;
 }
 

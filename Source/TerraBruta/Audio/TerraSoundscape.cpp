@@ -143,6 +143,10 @@ void UTerraSoundscape::Tick(float Dt)
         Water(Dt); Lap();
         Weather(); Lap();
     }
+    else if (World && GetWorld()->IsPaused())
+    {
+        for (const TWeakObjectPtr<ATerraVehicleActor>& V : World->Vehicles()) { if (V.IsValid()) { V->MuteSound(); } }
+    }
     const double Ms = 1000.0 * (FPlatformTime::Seconds() - Start);
     Spent += Ms;
     Worst = FMath::Max(Worst, Ms);

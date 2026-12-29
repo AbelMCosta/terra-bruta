@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Physics/TerraPropsActor.h"
 #include "TerraWorldSubsystem.h"
+#include "UI/TerraKeys.h"
 #include "Vehicles/TerraVehicleActor.h"
 
 #define LOCTEXT_NAMESPACE "TerraMissions"
@@ -51,7 +52,7 @@ void UTerraGameSubsystem::BuildMissions()
     Add(TEXT("Crush"), LOCTEXT("CrushT", "Brita para a estrada"), LOCTEXT("CrushD", "Passa 8 m³ de rocha pela britadeira e cobre com brita 30 m de um traçado de estacas."), 14000);
     Add(TEXT("Bike"), LOCTEXT("BikeT", "Pista de motocross"), LOCTEXT("BikeD", "Molda uma pista na zona assinalada, marca-a com 5 ou mais estacas e faz uma volta de mota."), 9000);
     Add(TEXT("Jump"), LOCTEXT("JumpT", "Salto do precipício"), LOCTEXT("JumpD", "Salta do precipício com o camião articulado: 8 m e 0,7 s no ar. O camião é emprestado."), 7000);
-    Add(TEXT("Rescue"), LOCTEXT("RescueT", "Resgate no lodo"), LOCTEXT("RescueD", "Há uma pá carregadora atolada e sem combustível. Prende a corrente (G) e reboca-a para terra firme."), 10000);
+    Add(TEXT("Rescue"), LOCTEXT("RescueT", "Resgate no lodo"), LOCTEXT("RescueD", "Há uma pá carregadora atolada e sem combustível. Prende a corrente e reboca-a para terra firme."), 10000);
     check(MissionList.Num() == Num);
 }
 
@@ -447,7 +448,7 @@ void UTerraGameSubsystem::TickMissions(float Dt)
             const float Metres = float(FVector::Dist2D(M.Location, D.Points[0]) * 0.01);
             const terra::TerrainSample S = T.Sample(P.x, P.y);
             SetObjective(I, bChained ? FText::Format(LOCTEXT("Towing", "Rebocada {0} / 15 m, até terra firme."), FText::AsNumber(FMath::FloorToInt(Metres)))
-                                     : LOCTEXT("Hook", "Aproxima-te e prende a corrente (G)."), bChained ? Metres / 15.f : 0.f);
+                                     : FText::Format(LOCTEXT("Hook", "Aproxima-te e prende a corrente [{0}]."), TerraKeys::Label(ETerraKey::Tow)), bChained ? Metres / 15.f : 0.f);
             if (bChained && !Stuck->Driver() && Metres >= 15.f && S.soil != terra::ESoil::Mud && S.waterDepth < 0.05f)
             {
                 CompleteMission(I);

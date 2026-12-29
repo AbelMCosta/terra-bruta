@@ -35,7 +35,7 @@ void UTerraVehicleSound::Update(float InRpm, float InLoad, float InHyd, float In
 void FTerraSynth::Render(int16* Out, int32 NumSamples)
 {
     const float GoalRpm = TRpm.load(std::memory_order_relaxed), GoalLoad = TLoad.load(std::memory_order_relaxed), GoalHyd = THyd.load(std::memory_order_relaxed);
-    const float GoalSpeed = TSpeed.load(std::memory_order_relaxed), GoalDig = TDig.load(std::memory_order_relaxed), NewHit = THit.load(std::memory_order_relaxed), GoalSoft = TSoft.load(std::memory_order_relaxed), Vol = TVol.load(std::memory_order_relaxed);
+    const float GoalSpeed = TSpeed.load(std::memory_order_relaxed), GoalDig = TDig.load(std::memory_order_relaxed), NewHit = THit.load(std::memory_order_relaxed), GoalSoft = TSoft.load(std::memory_order_relaxed), GoalVol = TVol.load(std::memory_order_relaxed);
     if (NewHit > Hit + 0.05f) { HitEnv = FMath::Max(HitEnv, NewHit); }
     Hit = NewHit;
     constexpr float Dt = 1.f / float(TerraSynth::Rate);
@@ -46,6 +46,7 @@ void FTerraSynth::Render(int16* Out, int32 NumSamples)
         Rpm += ((bOn ? GoalRpm : Rpm) - Rpm) * Slow;
         Load += (GoalLoad - Load) * Slow;
         Hyd += (GoalHyd - Hyd) * Slow;
+        Vol += (GoalVol - Vol) * 0.0015f; // about 15 ms: no step when the slider moves or the game pauses
         Speed += (GoalSpeed - Speed) * Slow;
         Dig += (GoalDig - Dig) * Slow;
         Soft += (GoalSoft - Soft) * Slow;

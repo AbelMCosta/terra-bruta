@@ -17,6 +17,7 @@
 #include "RHI.h"
 #include "TerraWorldSubsystem.h"
 #include "TextureResource.h"
+#include "UI/TerraKeys.h"
 #include "UI/TerraTheme.h"
 #include "UI/TerraUiSettings.h"
 #include "Vehicles/TerraVehicleParts.h"
@@ -393,7 +394,7 @@ void ATerraVehicleActor::UpdateScreens(float Dt)
                     {
                         const FLinearColor Lamp = !IsAutoGrade() ? Soft : Grading.bWaiting || Grading.Ease > 0.02f ? Amber : Good;
                         P.Box(V2(0.f, 636.f), V2(14.f, 148.f), IsAutoGrade() ? Lamp : Rule);
-                        Figure(640.f, LOCTEXT("TabLevel", "NÍVEL [T]"), GradingWord().ToString(), IsAutoGrade() ? Lamp : Bone);
+                        Figure(640.f, FText::Format(LOCTEXT("TabLevel", "NÍVEL [{0}]"), TerraKeys::Label(ETerraKey::Grade)), GradingWord().ToString(), IsAutoGrade() ? Lamp : Bone);
                         P.Text(V2(In, 748.f), GradingNote().ToString(), 26, Lamp, 0.f, true, End - In);
                         Small(0, LOCTEXT("TabForce", "FORÇA"), FString::Printf(TEXT("%d kN"), FMath::RoundToInt(T.bladeForce / 1000.f)), Bone);
                         Small(2, LOCTEXT("TabSpeed", "VELOCIDADE"), Pace, Bone);
@@ -403,7 +404,7 @@ void ATerraVehicleActor::UpdateScreens(float Dt)
                         Figure(640.f, LOCTEXT("TabReach", "ALCANCE"), Height(Far, bImperial).Replace(TEXT("+"), TEXT("")), Bone);
                         P.Bar(V2(In, 764.f), V2(End - In, 14.f), Far / (View.X1 - 1.f), Amber);
                         Small(0, LOCTEXT("Load", "CARGA"), Weight, T.loadFraction > 1.f ? Bad : Bone);
-                        Small(2, LOCTEXT("TabLevel", "NÍVEL [T]"), (Level.on ? OnWord : OffWord).ToString(), Level.on ? Good : Soft);
+                        Small(2, FText::Format(LOCTEXT("TabLevel", "NÍVEL [{0}]"), TerraKeys::Label(ETerraKey::Grade)), (Level.on ? OnWord : OffWord).ToString(), Level.on ? Good : Soft);
                     }
                     else if (bLoader)
                     {
@@ -412,7 +413,7 @@ void ATerraVehicleActor::UpdateScreens(float Dt)
                         P.Bar(V2(In, 540.f), V2(End - In, 16.f), T.loadFraction, T.loadFraction > 1.f ? Bad : Amber);
                         P.Line(V2(In, 678.f), V2(End, 678.f), Rule, 2.f);
                         P.Box(V2(0.f, 684.f), V2(14.f, 100.f), Level.on ? Good : Rule);
-                        Figure(684.f, LOCTEXT("TabLevel", "NÍVEL [T]"), (Level.on ? OnWord : OffWord).ToString(), Level.on ? Good : Bone);
+                        Figure(684.f, FText::Format(LOCTEXT("TabLevel", "NÍVEL [{0}]"), TerraKeys::Label(ETerraKey::Grade)), (Level.on ? OnWord : OffWord).ToString(), Level.on ? Good : Bone);
                         Small(0, LOCTEXT("TabSpeed", "VELOCIDADE"), Pace, Bone);
                         Small(2, LOCTEXT("Roll", "LATERAL"), Degrees(-T.roll), FMath::Abs(T.roll) > 0.26f ? Bad : Bone);
                     }
@@ -420,7 +421,7 @@ void ATerraVehicleActor::UpdateScreens(float Dt)
                     {
                         // Vibration first: whether it runs decides if a pass counts for much.
                         P.Box(V2(0.f, 0.f), V2(14.f, Top), bTool ? Good : Rule);
-                        P.Text(V2(In, 6.f), LOCTEXT("TabVibration", "VIBRAÇÃO [H]").ToString(), 32, Soft, 0.f, true, End - In);
+                        P.Text(V2(In, 6.f), FText::Format(LOCTEXT("TabVibration", "VIBRAÇÃO [{0}]"), TerraKeys::Label(ETerraKey::Tool)).ToString(), 32, Soft, 0.f, true, End - In);
                         P.Text(V2(In, 34.f), (bTool ? LOCTEXT("On", "LIGADA") : LOCTEXT("Off", "DESLIGADA")).ToString(), 84, bTool ? Good : Bone, 0.f, true, End - In);
                         constexpr float Least = 0.6f; // what a road mission asks of earth
                         const int32 Drum = PartIndex(EPart::Drum, 0);
@@ -484,7 +485,7 @@ void ATerraVehicleActor::UpdateScreens(float Dt)
                     const terra::Vec3 K = TerraUnits::ToCore(Drum == INDEX_NONE ? Origin : PartMeshes[Drum]->GetComponentLocation());
                     const float Dense = Ground.Sample(K.x, K.y).compaction;
                     Panel(0, LOCTEXT("Compaction", "COMPACTAÇÃO DO SOLO"), Percent(Dense), Bone, FString(), Good, Dense);
-                    Panel(1, LOCTEXT("Vibration", "VIBRAÇÃO"), (bTool ? LOCTEXT("On", "LIGADA") : LOCTEXT("Off", "DESLIGADA")).ToString(), bTool ? Good : Soft, LOCTEXT("VibrationKey", "tecla H").ToString(), Soft);
+                    Panel(1, LOCTEXT("Vibration", "VIBRAÇÃO"), (bTool ? LOCTEXT("On", "LIGADA") : LOCTEXT("Off", "DESLIGADA")).ToString(), bTool ? Good : Soft, FText::Format(LOCTEXT("VibrationKey", "tecla {0}"), TerraKeys::Label(ETerraKey::Tool)).ToString(), Soft);
                 }
                 if (bBlade) { Panel(2, LOCTEXT("BladeForce", "FORÇA NA LÂMINA"), FString::Printf(TEXT("%d kN"), FMath::RoundToInt(T.bladeForce / 1000.f)), Bone, FString(), T.hydraulicPressure > 0.95f ? Bad : Amber, T.bladeForce / 250000.f); }
                 else if (bRoller) { Panel(2, LOCTEXT("Engine", "CARGA DO MOTOR"), Percent(T.engineLoad), Bone, FString(), Amber, T.engineLoad); }
@@ -517,7 +518,7 @@ void ATerraVehicleActor::UpdateScreens(float Dt)
                     P.Box(V2(Xa, Y), V2(14.f, Low), bAuto ? Lamp : Rule);
                     P.Text(V2(Xa + 26.f, Y + 3.f), (bBlade ? LOCTEXT("AutoBlade", "NIVELAMENTO AUTOMÁTICO") : LOCTEXT("AutoBucket", "BALDE NIVELADO")).ToString(), 16, Soft, 0.f, true, Wa - 38.f);
                     P.Text(V2(Xa + 26.f, Y + 22.f), (bBlade ? GradingWord() : bAuto ? LOCTEXT("AutoOn", "LIGADO") : LOCTEXT("AutoOff", "DESLIGADO")).ToString(), 44, bAuto ? Lamp : Bone, 0.f, true, Wa - 38.f);
-                    P.Text(V2(Xa + 26.f, Y + 90.f), (bBlade ? GradingNote() : LOCTEXT("AutoKey", "tecla T")).ToString(), 20, bAuto ? Lamp : Soft, 0.f, true, Wa - 38.f);
+                    P.Text(V2(Xa + 26.f, Y + 90.f), (bBlade ? GradingNote() : FText::Format(LOCTEXT("AutoKey", "tecla {0}"), TerraKeys::Label(ETerraKey::Grade))).ToString(), 20, bAuto ? Lamp : Soft, 0.f, true, Wa - 38.f);
                 }
                 else
                 {

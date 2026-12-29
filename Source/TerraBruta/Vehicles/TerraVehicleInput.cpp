@@ -1,4 +1,4 @@
-﻿// Driver input (Enhanced Input, created in code), camera and the list of controls.
+﻿// Driver input (Enhanced Input, created in code) and camera.
 #include "Vehicles/TerraVehicleActor.h"
 
 #include "Camera/CameraComponent.h"
@@ -12,10 +12,9 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "TerraWorldSubsystem.h"
+#include "UI/TerraKeys.h"
 #include "UI/TerraUiSettings.h"
 #include "Vehicles/TerraVehicleParts.h"
-
-#define LOCTEXT_NAMESPACE "TerraVehicle"
 
 namespace TerraVehIn
 {
@@ -30,9 +29,9 @@ using namespace TerraVehIn;
 
 void ATerraVehicleActor::BuildInput()
 {
-    if (Context) { return; }
-    Context = NewObject<UInputMappingContext>(this, TEXT("IMC_Vehicle"));
-    for (int32 I = 0; I < Num; ++I)
+    if (!Context) { Context = NewObject<UInputMappingContext>(this, TEXT("IMC_Vehicle")); }
+    Context->UnmapAll(); // mapped again each time: the player may have changed keys
+    for (int32 I = Actions.Num(); I < Num; ++I)
     {
         UInputAction* A = NewObject<UInputAction>(this);
         A->ValueType = I == GradeTrim ? EInputActionValueType::Axis2D : I <= Zoom ? EInputActionValueType::Axis1D : (I <= StickR ? EInputActionValueType::Axis2D : EInputActionValueType::Boolean);
@@ -40,6 +39,7 @@ void ATerraVehicleActor::BuildInput()
     }
     auto Key = [this](EAct Act, const FKey& K, bool bNegate = false)
     {
+        if (!K.IsValid()) { return; }
         FEnhancedActionKeyMapping& M = Context->MapKey(Actions[Act], K);
         if (bNegate) { M.Modifiers.Add(NewObject<UInputModifierNegate>(Context)); }
     };
@@ -51,24 +51,24 @@ void ATerraVehicleActor::BuildInput()
         Dead->Type = EDeadZoneType::Radial;
         M.Modifiers.Add(Dead);
     };
-    Key(Throttle, EKeys::W);
-    Key(Throttle, EKeys::S, true);
+    Key(Throttle, TerraKeys::Get(ETerraKey::Forward));
+    Key(Throttle, TerraKeys::Get(ETerraKey::Back), true);
     Key(Throttle, EKeys::Gamepad_RightTriggerAxis);
     Key(Throttle, EKeys::Gamepad_LeftTriggerAxis, true);
-    Key(Steer, EKeys::D);
-    Key(Steer, EKeys::A, true);
-    Key(Brake, EKeys::SpaceBar);
+    Key(Steer, TerraKeys::Get(ETerraKey::Right));
+    Key(Steer, TerraKeys::Get(ETerraKey::Left), true);
+    Key(Brake, TerraKeys::Get(ETerraKey::Brake));
     Key(Brake, EKeys::Gamepad_FaceButton_Right);
-    Key(Hand, EKeys::X);
+    Key(Hand, TerraKeys::Get(ETerraKey::Hand));
     Key(Hand, EKeys::Gamepad_FaceButton_Bottom);
-    Key(ToolA, EKeys::Up);
-    Key(ToolA, EKeys::Down, true);
-    Key(ToolB, EKeys::Right);
-    Key(ToolB, EKeys::Left, true);
-    Key(ToolC, EKeys::E);
-    Key(ToolC, EKeys::Q, true);
-    Key(ToolD, EKeys::C);
-    Key(ToolD, EKeys::Z, true);
+    Key(ToolA, TerraKeys::Get(ETerraKey::ToolUp));
+    Key(ToolA, TerraKeys::Get(ETerraKey::ToolDown), true);
+    Key(ToolB, TerraKeys::Get(ETerraKey::ToolRight));
+    Key(ToolB, TerraKeys::Get(ETerraKey::ToolLeft), true);
+    Key(ToolC, TerraKeys::Get(ETerraKey::ToolE));
+    Key(ToolC, TerraKeys::Get(ETerraKey::ToolQ), true);
+    Key(ToolD, TerraKeys::Get(ETerraKey::ToolC));
+    Key(ToolD, TerraKeys::Get(ETerraKey::ToolZ), true);
     Key(Zoom, EKeys::MouseWheelAxis);
     Key(Look, EKeys::Mouse2D);
     Pad2(StickL, EKeys::Gamepad_Left2D);
@@ -77,25 +77,26 @@ void ATerraVehicleActor::BuildInput()
     Key(GripB, EKeys::RightMouseButton);
     Key(PadA, EKeys::Gamepad_LeftShoulder);
     Key(PadB, EKeys::Gamepad_RightShoulder);
-    Key(Action, EKeys::H);
+    Key(Action, TerraKeys::Get(ETerraKey::Tool));
     Key(Action, EKeys::Gamepad_DPad_Right);
-    Key(LightsKey, EKeys::L);
+    Key(LightsKey, TerraKeys::Get(ETerraKey::Lights));
     Key(LightsKey, EKeys::Gamepad_DPad_Up);
-    Key(ViewKey, EKeys::V);
+    Key(ViewKey, TerraKeys::Get(ETerraKey::View));
     Key(ViewKey, EKeys::Gamepad_DPad_Down);
-    Key(GradeKey, EKeys::T);
+    Key(GradeKey, TerraKeys::Get(ETerraKey::Grade));
     Key(GradeKey, EKeys::Gamepad_DPad_Left);
     // Fine adjustment of the height (Y) and slope (X) held by the automatic levelling.
     const auto Trim = [this](const FKey& K, bool bHeight, bool bNegate)
     {
+        if (!K.IsValid()) { return; }
         FEnhancedActionKeyMapping& M = Context->MapKey(Actions[GradeTrim], K);
         if (bNegate) { M.Modifiers.Add(NewObject<UInputModifierNegate>(Context)); }
         if (bHeight) { M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Context)); }
     };
-    Trim(EKeys::PageUp, true, false);
-    Trim(EKeys::PageDown, true, true);
-    Trim(EKeys::Home, false, false);
-    Trim(EKeys::End, false, true);
+    Trim(TerraKeys::Get(ETerraKey::TrimUp), true, false);
+    Trim(TerraKeys::Get(ETerraKey::TrimDown), true, true);
+    Trim(TerraKeys::Get(ETerraKey::TrimMore), false, false);
+    Trim(TerraKeys::Get(ETerraKey::TrimLess), false, true);
 }
 
 void ATerraVehicleActor::SetupPlayerInputComponent(UInputComponent* Input)
@@ -277,58 +278,3 @@ void ATerraVehicleActor::UpdateCamera(float Dt)
     if (Eye.Z < Floor) { Eye.Z = Floor; }
     Camera->SetWorldLocationAndRotation(Eye, (Pivot - Eye).Rotation());
 }
-
-TArray<FTerraControl> ATerraVehicleActor::Controls(ETerraVehicle Type)
-{
-    TArray<FTerraControl> L;
-    if (Type == ETerraVehicle::Trailer) { return L; }
-    auto Add = [&L](const FText& What, const TCHAR* Keys, const TCHAR* Pad) { const auto Name = [](const TCHAR* K) { return FText::AsLocalizable_Advanced(TEXT("TerraKeys"), K, K); }; L.Add({ What, Name(Keys), Name(Pad) }); };
-    Add(LOCTEXT("Drive", "Avançar / travar e recuar"), TEXT("W / S"), TEXT("RT / LT"));
-    Add(LOCTEXT("Steer", "Virar"), TEXT("A / D"), TEXT("Stick esquerdo"));
-    Add(LOCTEXT("Brake", "Travão / travão de mão"), TEXT("Espaço / X"), TEXT("B / A"));
-    switch (Type)
-    {
-    case ETerraVehicle::Dozer:
-        Add(LOCTEXT("BladeLift", "Subir / descer a lâmina"), TEXT("Cima / Baixo, ou rato com botão esq."), TEXT("LB + stick direito"));
-        Add(LOCTEXT("BladeTilt", "Inclinar a lâmina"), TEXT("Esquerda / Direita"), TEXT("LB + stick direito"));
-        Add(LOCTEXT("BladePitch", "Ângulo de corte"), TEXT("Q / E"), TEXT("RB + stick direito"));
-        Add(LOCTEXT("Ripper", "Escarificador: subir / descer"), TEXT("Z / C"), TEXT("RB + stick direito"));
-        Add(LOCTEXT("Grade", "Nivelamento automático"), TEXT("T"), TEXT("D-pad esquerda"));
-        Add(LOCTEXT("GradeTrim", "Nivelamento sem estacas: altura / rampa"), TEXT("PgUp, PgDn / Home, End"), TEXT("-"));
-        Add(LOCTEXT("Hitch", "Engatar / soltar reboque"), TEXT("H"), TEXT("D-pad direita"));
-        break;
-    case ETerraVehicle::WheelLoader:
-        Add(LOCTEXT("ArmLift", "Subir / descer os braços"), TEXT("Cima / Baixo, ou rato com botão esq."), TEXT("LB + stick direito"));
-        Add(LOCTEXT("BucketTilt", "Balde: recolher / despejar"), TEXT("Esquerda / Direita"), TEXT("LB + stick direito"));
-        Add(LOCTEXT("LevelArms", "Manter o balde nivelado ao subir e descer os braços (ligar / desligar)"), TEXT("T"), TEXT("D-pad esquerda"));
-        Add(LOCTEXT("TrailerTip", "Bascular o reboque"), TEXT("Q / E"), TEXT("RB + stick direito"));
-        Add(LOCTEXT("Hitch", "Engatar / soltar reboque"), TEXT("H"), TEXT("D-pad direita"));
-        break;
-    case ETerraVehicle::Excavator:
-        Add(LOCTEXT("Boom", "Lança: subir / descer"), TEXT("Cima / Baixo, ou rato com botão dir."), TEXT("LB + stick direito"));
-        Add(LOCTEXT("StickArm", "Braço: recolher / estender"), TEXT("Esquerda / Direita, ou rato com botão esq."), TEXT("LB + stick esquerdo"));
-        Add(LOCTEXT("ExBucket", "Balde: fechar / abrir"), TEXT("Z / C, ou rato com botão dir."), TEXT("LB + stick direito"));
-        Add(LOCTEXT("Level", "Manter o balde nivelado ao subir a lança (ligar / desligar)"), TEXT("T"), TEXT("D-pad esquerda"));
-        Add(LOCTEXT("Swing", "Rodar a cabina"), TEXT("Q / E, ou rato com botão esq."), TEXT("LB + stick esquerdo"));
-        Add(LOCTEXT("Hammer", "Martelo hidráulico"), TEXT("H"), TEXT("D-pad direita"));
-        break;
-    case ETerraVehicle::ArticulatedTruck:
-        Add(LOCTEXT("Bed", "Subir / descer a caixa"), TEXT("Cima / Baixo"), TEXT("LB + stick direito"));
-        Add(LOCTEXT("TrailerTip", "Bascular o reboque"), TEXT("Q / E"), TEXT("RB + stick direito"));
-        Add(LOCTEXT("Hitch", "Engatar / soltar reboque"), TEXT("H"), TEXT("D-pad direita"));
-        break;
-    case ETerraVehicle::Compactor:
-        Add(LOCTEXT("Vibration", "Ligar / desligar a vibração"), TEXT("H"), TEXT("D-pad direita"));
-        break;
-    default:
-        Add(LOCTEXT("Lean", "Peso à frente / atrás"), TEXT("Cima / Baixo"), TEXT("Stick esquerdo"));
-        break;
-    }
-    Add(LOCTEXT("Lights", "Luzes"), TEXT("L"), TEXT("D-pad cima"));
-    Add(LOCTEXT("View", "Câmara exterior / cabina"), TEXT("V"), TEXT("D-pad baixo"));
-    Add(LOCTEXT("Zoom", "Aproximar / afastar"), TEXT("Roda do rato"), TEXT("-"));
-    Add(LOCTEXT("Leave", "Sair da máquina"), TEXT("F"), TEXT("Y"));
-    return L;
-}
-
-#undef LOCTEXT_NAMESPACE

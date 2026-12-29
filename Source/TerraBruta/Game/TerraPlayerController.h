@@ -23,6 +23,8 @@ private:
     UTerraGameSubsystem* Game() const;
     ATerraHUD* Hud() const;
 
+    void MapKeys(class UEnhancedInputComponent* Input);
+    void KeysChanged();
     void OnPauseKey();
     void OnShopKey();
     void OnMissionsKey();
