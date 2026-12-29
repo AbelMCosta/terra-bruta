@@ -134,7 +134,7 @@ void Terrain::Save(std::vector<uint8_t>& out) const { SaveLater()(out); }
 
 std::function<void(std::vector<uint8_t>&)> Terrain::SaveLater() const
 {
-    if (grains) grains->MergeAll(); // a save holds soil at rest
+    const LaidDown laid(grains); // a file holds soil at rest; in the world the grains stay as they are
     const auto s = std::make_shared<SaveCopy>();
     SaveWriter w{s->first};
     w.Put(time);

@@ -1240,6 +1240,26 @@ void BikeHeap()
     Check(over == 0, "the rider keeps the bike under him");
 }
 
+// On its back with soil fallen 1.5 m deep around it: the ground lifts it out, it does not shoot it into the air.
+void Buried()
+{
+    for (EVehicle type : {EVehicle::Dozer, EVehicle::ArticulatedTruck})
+    {
+        World w(48.f, 32.f);
+        auto v = w.Make(type, 24.f, 16.f);
+        v->Teleport({w.At(24.f, 16.f) + Vec3(0.f, 0.f, 3.f), Quat::FromAxisAngle({1.f, 0.f, 0.f}, kPi)});
+        w.Run(4.f);
+        const float ground = w.At(4.f, 4.f).z;
+        for (int y = 0; y < w.t->CellsY(); ++y) for (int x = 0; x < w.t->CellsX(); ++x) w.t->SetHeight(x, y, ground + 1.5f);
+        const float low = v->ModelTransform().pos.z;
+        float was = low, fast = 0.f;
+        w.Run(6.f, [&] { const float z = v->ModelTransform().pos.z; fast = std::max(fast, (z - was) / kFrame); was = z; });
+        std::printf("  %-9s lifted %.2f m, at up to %.1f m/s\n", kNames[int(type)], was - low, fast);
+        Check(fast < 3.f, "buried on its back it is not shot out");
+        Check(was - low > 1.f, "but it does come out");
+    }
+}
+
 // A truck hung up on its belly with every wheel in the air: the wheels race, the box must stay low and slip must show.
 void HungUp()
 {
@@ -1502,7 +1522,7 @@ int main(int argc, char** argv)
 {
     const struct { const char* name; void (*run)(); } tests[] = {
         {"settle", Settle}, {"slope", Slope}, {"speed", Speed}, {"steering", Steering}, {"dozer", Dozer}, {"autograde", AutoGrade},
-        {"loader", Loader}, {"excavator", Excavator}, {"level", LevelHelp}, {"digging", Digging}, {"back", BucketBack}, {"arms", LoaderArms}, {"bikebrake", BikeBrake}, {"truck", Truck}, {"weight", Weight}, {"hungup", HungUp}, {"tipfull", TipFull}, {"bikeheap", BikeHeap}, {"hills", Hills}, {"haul", Haul}, {"roller", Roller}, {"bike", Bike},
+        {"loader", Loader}, {"excavator", Excavator}, {"level", LevelHelp}, {"digging", Digging}, {"back", BucketBack}, {"arms", LoaderArms}, {"bikebrake", BikeBrake}, {"truck", Truck}, {"weight", Weight}, {"buried", Buried}, {"hungup", HungUp}, {"tipfull", TipFull}, {"bikeheap", BikeHeap}, {"hills", Hills}, {"haul", Haul}, {"roller", Roller}, {"bike", Bike},
         {"hitch", Hitch}, {"rocks", Rocks}, {"chaos", Chaos}, {"save", SaveRestore}, {"cost", Cost}};
     const auto start = std::chrono::steady_clock::now();
     for (const auto& t : tests)

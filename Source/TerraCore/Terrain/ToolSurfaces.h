@@ -12,6 +12,7 @@ struct ToolPart
     Vec3 half;        // m, half extents; at least 0.03 thick
     Transform pose;   // of its centre
     Vec3 inner;       // local unit axis towards the side that carries soil, (0,0,0) = none
+    bool body = false; // tracks, belly: grains pass through it, but they never become ground inside it
 };
 TERRACORE_API bool HasGrains(const ITerrain& terrain);
 // Loose m3 that Deposit would still turn into grains now; the rest of a load would go into the columns below.

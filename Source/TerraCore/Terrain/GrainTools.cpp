@@ -73,6 +73,8 @@ void GrainSim::SetMachine(const void* owner, const ToolPart* parts, int count)
     m->seen = true;
     const bool same = int(m->parts.size()) == count;
     m->parts.resize(count);
+    m->tools = 0;
+    while (m->tools < count && !parts[m->tools].body) ++m->tools;
     for (int k = 0; k < count; ++k)
     {
         GrainTool& g = m->parts[k];
@@ -88,15 +90,43 @@ void GrainSim::SetMachine(const void* owner, const ToolPart* parts, int count)
 void GrainSim::AddMachines()
 {
     size_t keep = 0;
+    bodies.clear();
     for (size_t i = 0; i < machines.size(); ++i)
     {
         if (!machines[i].seen) continue;
         machines[i].seen = false;
-        for (GrainTool& g : machines[i].parts) { pending.push_back(g); g.prev = g.curr; }
+        for (int k = 0; k < int(machines[i].parts.size()); ++k)
+        {
+            GrainTool& g = machines[i].parts[size_t(k)];
+            (k < machines[i].tools ? pending : bodies).push_back(g);
+            g.prev = g.curr;
+        }
         if (keep != i) machines[keep] = std::move(machines[i]);
         ++keep;
     }
     machines.resize(keep);
+}
+
+float GrainSim::Under(float x, float y) const
+{
+    float lowest = 1e9f;
+    for (const GrainTool& k : bodies)
+    {
+        // Where the upright line through (x, y) enters the box. Two cells wider: the ground between two columns is a slope,
+        // and a grain that becomes ground is shared by the columns around it.
+        const Vec3 o = k.curr.rot.Unrotate(Vec3(x, y, k.curr.pos.z) - k.curr.pos), d = k.curr.rot.Unrotate(Vec3(0.f, 0.f, 1.f));
+        const float at[3] = {o.x, o.y, o.z}, dir[3] = {d.x, d.y, d.z}, half[3] = {k.half.x + 2.f * cell, k.half.y + 2.f * cell, k.half.z};
+        float in = -1e9f, out = 1e9f;
+        for (int e = 0; e < 3; ++e)
+        {
+            if (std::fabs(dir[e]) < 1e-5f) { if (std::fabs(at[e]) > half[e]) in = 1e9f; continue; }
+            const float a = (-half[e] - at[e]) / dir[e], b = (half[e] - at[e]) / dir[e];
+            in = std::max(in, std::min(a, b));
+            out = std::min(out, std::max(a, b));
+        }
+        if (in < out) lowest = std::min(lowest, k.curr.pos.z + in);
+    }
+    return lowest;
 }
 
 void GrainSim::Drop(size_t i)

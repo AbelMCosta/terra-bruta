@@ -50,7 +50,7 @@ public:
     virtual double Mass() const = 0;                         // kg held as grains
     // Loose soil (m3) appears as grains inside a ball: dumping, tests.
     virtual void Pour(const Vec3& pos, float radius, const Vec3& vel, const SoilLoad& load) = 0;
-    // Everything back into the terrain, where it lies: before saving, or to switch the grains off.
+    // Everything back into the terrain, where it lies: to switch the grains off. Saving does not need it.
     virtual void MergeAll() = 0;
     virtual int Capacity() const = 0;
     // Runs in the background after every Begin, once the grains are solved: the one place outside

@@ -145,6 +145,30 @@ static void TestSlopes()
     Check(std::fabs(dry - GetSoilProps(ESoil::Sand, 0.05f).reposeAngle * 180 / kPi) < 4.f, "dry sand pile near its repose angle");
     const float mud = PileAngle(ESoil::Mud, 0.95f, 12.f);
     Check(mud < 14.f, "wet mud spreads flat");
+    {
+        // A pit between heaps of loose sand: it fills from all sides, but no column jumps up.
+        auto t = Flat(129);
+        Grid& g = t->Data();
+        for (int y = 0; y < g.ny; ++y) for (int x = 0; x < g.nx; ++x)
+            if (std::abs(x - 64) > 2 || std::abs(y - 64) > 2)
+            {
+                Column& c = g.col[y * g.nx + x];
+                c.loose[0] = 1.5f; c.looseSoil[0] = uint8_t(ESoil::Sand); g.moisture[y * g.nx + x] = 0.05f;
+            }
+        for (int i = 0; i < g.nx * g.ny; ++i) t->Refresh(i);
+        std::vector<float> was = g.h;
+        const float deep = g.h[64 * g.nx + 64];
+        float jump = 0.f;
+        for (int k = 0; k < 600; ++k)
+        {
+            t->Step(1.f / 60.f);
+            for (size_t i = 0; i < was.size(); ++i) jump = std::max(jump, g.h[i] - was[i]);
+            was = g.h;
+        }
+        std::printf("  pit in sand: up to %.3f m higher in a step, filled by %.2f m\n", jump, g.h[64 * g.nx + 64] - deep);
+        Check(jump < 0.08f, "a pit does not fill at once");
+        Check(g.h[64 * g.nx + 64] > deep + 0.5f, "but it does fill");
+    }
     float crestSand, crestClay, crestWet;
     const float sand = WallAngle(ESoil::Sand, 0.05f, crestSand), clay = WallAngle(ESoil::Clay, 0.30f, crestClay), wet = WallAngle(ESoil::Clay, 1.f, crestWet);
     std::printf("  3 m wall: sand %.0f deg, moist clay %.0f deg, saturated clay %.0f deg\n", sand, clay, wet);

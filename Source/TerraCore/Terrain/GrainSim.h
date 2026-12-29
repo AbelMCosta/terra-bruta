@@ -49,6 +49,7 @@ public:
     int perStep = 0;            // contacts in a step of the last solve
     void Fuse();
     void Lay(int soil);
+    void PutDown();                             // all soil held here becomes ground; the grains are not removed
     void LoosenAhead(const EdgeStroke& st, const Vec3& f); // the heap that a blade runs into, where it lies
     float Coarse() const;                       // size of new grains by how much soil moves already
     float Dump(const Vec3& pos, float radius, const Vec3& vel, const Mix& m, float moisture); // starts with the next step; returns the share taken
@@ -58,9 +59,11 @@ public:
     void Smear(int i, float z, const Vec3& f);  // fills the hollow of column i up to z with soil from in front of the tool
     void Scrape(const EdgeStroke& st, const Vec3& f, float band, const Vec3& toolVel); // back in front of the edge
     float HeapAt(float x, float y);             // m of loose soil that lies there as grains
+    float Under(float x, float y) const;        // lowest point of a machine above this place: ground never grows into it
     bool merging = true;                        // tests look at the grains alone
 
 private:
+    friend class LaidDown;
     struct Point { float x, y, z, r; };         // position, radius
     struct Prev { float x, y, z, w; };          // position before the substep, inverse mass
     struct alignas(16) Node { Point p; Prev q; }; // all that a contact touches
@@ -148,8 +151,9 @@ private:
     std::vector<Stream> streams;
     struct Landing { Vec3 pos; float reach; double until; float loose; }; // soil is still arriving here; m3 so far
     std::vector<Landing> landings;
-    struct Machine { const void* owner = nullptr; std::vector<GrainTool> parts; bool seen = false; };
+    struct Machine { const void* owner = nullptr; std::vector<GrainTool> parts; int tools = 0; bool seen = false; }; // the tools first, then its body
     std::vector<Machine> machines;
+    std::vector<GrainTool> bodies;              // of the machines, at the last step
     std::vector<float> heap;                    // loose depth held as grains, per column of the window
     int hx0 = 0, hy0 = 0, hnx = 0, hny = 0;
     bool heapKnown = false, attached = true;
@@ -164,7 +168,7 @@ private:
     std::vector<Spot> spots;                    // scratch of MergeHeaps
     std::vector<Sum> sums;
     std::vector<int> flood, piles;
-    std::vector<float> stays;                    // share of the grains over a column that do not fit into it
+    std::vector<float> fits;                    // m of soil that a column still takes
     std::vector<float> crest;                   // of the merged grains, per column
     std::vector<float> low;                     // scratch of Carve
     struct Work { float x0, y0, x1, y1; double until; };
@@ -175,5 +179,43 @@ private:
     double time = 0.0;
     uint32_t rng = 0x2545F491u, nextId = 0;
     bool solving = false, wakeAll = false;      // wakeAll: a tool that may have carried soil is gone
+};
+
+// For as long as it lives the columns hold the grains too, as a file needs it. Afterwards the world is what it was: the
+// grains lie, fall and are pushed on, nothing was woken or drawn again. Heights are not kept up to date meanwhile.
+class LaidDown
+{
+public:
+    explicit LaidDown(GrainSim* grains) : s(grains)
+    {
+        if (!s) return;
+        s->Finish();
+        rng = s->t.rng;
+        waterLost = s->t.waterLost;
+        s->t.undo = &before;
+        s->PutDown();
+        s->t.undo = nullptr;
+    }
+    ~LaidDown()
+    {
+        if (!s) return;
+        Grid& g = s->t.g;
+        for (size_t k = before.size(); k-- > 0;) // backwards: a cell that took several grains ends as it began
+        {
+            const Terrain::Before& b = before[k];
+            g.col[b.cell] = b.col; g.comp[b.cell] = b.comp; g.moisture[b.cell] = b.moisture; g.water[b.cell] = b.water;
+            g.grass[b.cell] = b.grass; g.touched[b.cell] = b.touched;
+        }
+        s->t.waterLost = waterLost;
+        s->t.rng = rng;
+    }
+    LaidDown(const LaidDown&) = delete;
+    LaidDown& operator=(const LaidDown&) = delete;
+
+private:
+    GrainSim* s;
+    std::vector<Terrain::Before> before;
+    double waterLost = 0.0;
+    uint32_t rng = 0;
 };
 } // namespace terra

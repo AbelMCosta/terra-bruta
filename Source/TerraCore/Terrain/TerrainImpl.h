@@ -114,10 +114,12 @@ inline int SurfaceSoil(const Column& c)
 void LayLoose(Column& c, int soil, float eq); // TerrainTools.cpp
 
 class GrainSim;
+class LaidDown;
 class GrainField;
 class Terrain final : public ITerrain
 {
     friend class GrainSim; // takes soil out of the columns and puts it back
+    friend class LaidDown;
 public:
     explicit Terrain(const TerrainConfig& cfg);
     ~Terrain() override;                        // GrainTools.cpp
@@ -158,7 +160,7 @@ public:
 
     // Extra access for the test.
     Grid& Data() { return g; }
-    void Refresh(int i) { g.h[i] = ColumnHeight(g.col[i], g.comp[i]); Changed(i); }
+    void Refresh(int i) { if (undo) { g.touched[i] = 1; return; } g.h[i] = ColumnHeight(g.col[i], g.comp[i]); Changed(i); }
     double WaterLost() const { return waterLost; } // m3 evaporated, percolated or gone over the border
     int AwakeWaterBlocks() const { return awakeCount; }
     void ReadPatch(int x0, int y0, int countX, int countY, int stride, TerrainVertex* out) const;
@@ -215,7 +217,9 @@ private:
     float Random();             // 0..1, deterministic
 
     void Collapse(int budget);
+    float RoomUnder(int i) const;               // m that the ground may still rise there: 1e9 unless a machine stands over it
     void CollapseCell(int i);
+    float Raised(int i);                        // m that a column is higher than when first asked for since the last slides
     void StepClods(float dt);
     void StepHydrology();
     void StepWater(float dt);
@@ -281,8 +285,15 @@ private:
     std::vector<Contact> contacts = std::vector<Contact>(kContacts);
     unsigned waterTick = 0;
     float rain = 0.f;
+    static constexpr float kRaise = 0.06f;      // m a step: soil takes its time to fall, a hole does not fill at once
+    struct Raise { uint32_t round = 0; float from = 0.f; };
+    std::vector<Raise> raised;
+    uint32_t round = 1;
     int hydroCursor = 0, waterCursor = 0, awakeCount = 0;
     uint32_t rng = 0x9E3779B9u;
+    // While a save copies the grains as ground: what each cell held before, put back right after (LaidDown in GrainSim.h).
+    struct Before { int cell; Column col; float comp, moisture, water; uint8_t grass, touched; };
+    std::vector<Before>* undo = nullptr;
     std::unique_ptr<GrainField> ownGrains;      // last: gives its soil back to nobody, needs the rest
 };
 
