@@ -74,6 +74,7 @@ void Machine::Transfer(SoilLoad& from, SoilLoad& to, float volume) const
 
 Machine* Machine::BedUnder(const Vec3& at) const
 {
+    const std::lock_guard<std::recursive_mutex> hold(FleetLock());
     for (Machine* m : Fleet())
     {
         if (m == this || &m->P != &P || m->S.bed[3] <= m->S.bed[0]) continue;

@@ -5,6 +5,8 @@
 // curve -> forces on the bodies -> soil compaction and shear.
 #pragma once
 
+#include <mutex>
+#include <vector>
 #include "Vehicle/VehicleLoad.h"
 #include "Vehicle/VehicleSpec.h"
 
@@ -223,6 +225,8 @@ private:
 };
 
 // Machines of one simulation, in creation order: buckets find truck beds, tractors find trailers.
+// Simulations may run on several threads: hold the lock while using the list.
 std::vector<Machine*>& Fleet();
+std::recursive_mutex& FleetLock();
 } // namespace veh
 } // namespace terra

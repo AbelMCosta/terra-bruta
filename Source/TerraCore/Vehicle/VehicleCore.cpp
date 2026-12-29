@@ -1,6 +1,7 @@
 // Creation, state, mass, chassis contact, trailer coupling, parts, telemetry and saving.
 #include "Vehicle/VehicleSim.h"
 
+#include <atomic>
 #include <cstring>
 
 namespace terra
@@ -29,10 +30,16 @@ std::vector<Machine*>& Fleet()
     return list;
 }
 
+std::recursive_mutex& FleetLock()
+{
+    static std::recursive_mutex lock;
+    return lock;
+}
+
 Machine::Machine(EVehicle type, IPhysics& physics, const Vec3& pos, float yaw)
     : P(physics), T(physics.Terrain()), S(GetSpec(type))
 {
-    static uint32_t groups = 0;
+    static std::atomic<uint32_t> groups{0};
     Group = 0x56000000u + ++groups;
     Count = S.articulated ? 2 : 1;
     for (int j = 0; j < 4; ++j) St.joint[j] = S.tool.start[j];
@@ -76,6 +83,7 @@ Machine::Machine(EVehicle type, IPhysics& physics, const Vec3& pos, float yaw)
     }
     Teleport(t);
     P.AddListener(this);
+    const std::lock_guard<std::recursive_mutex> hold(FleetLock());
     Fleet().push_back(this);
 }
 
@@ -83,8 +91,11 @@ Machine::~Machine()
 {
     Uncouple();
     P.RemoveListener(this);
-    std::vector<Machine*>& f = Fleet();
-    f.erase(std::remove(f.begin(), f.end(), this), f.end());
+    {
+        const std::lock_guard<std::recursive_mutex> hold(FleetLock());
+        std::vector<Machine*>& f = Fleet();
+        f.erase(std::remove(f.begin(), f.end(), this), f.end());
+    }
     for (int b = 0; b < Count; ++b) P.DestroyBody(Ids[b]);
 }
 
@@ -348,6 +359,7 @@ void Machine::ToggleCoupling(bool automatic)
     Machine* best = nullptr;
     float reach = kCouplingReach;
     const Vec3 mine = Model(S.hitchBody).ToWorld(S.hitch);
+    const std::lock_guard<std::recursive_mutex> hold(FleetLock());
     for (Machine* m : Fleet())
     {
         if (m == this || &m->P != &P || m->Towing || (m->S.type == EVehicle::Trailer) == trailer || m->S.type == EVehicle::DirtBike) continue;
