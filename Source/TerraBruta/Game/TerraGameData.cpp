@@ -18,7 +18,7 @@ const FSlot kSlots[] = {
     {TEXT("Excavator"), ETerraVehicle::Excavator}, {TEXT("Truck"), ETerraVehicle::ArticulatedTruck},
     {TEXT("Compactor"), ETerraVehicle::Compactor}, {TEXT("Bike"), ETerraVehicle::DirtBike},
     {TEXT("Trailer"), ETerraVehicle::Trailer}, {TEXT("Conveyor"), ETerraVehicle::Count},
-    {TEXT("Crusher"), ETerraVehicle::Count}, {TEXT("Pump"), ETerraVehicle::Count}, {TEXT("Stake"), ETerraVehicle::Count}};
+    {TEXT("Crusher"), ETerraVehicle::Count}, {TEXT("Pump"), ETerraVehicle::Count}, {TEXT("Culvert"), ETerraVehicle::Count}, {TEXT("Stake"), ETerraVehicle::Count}};
 const TCHAR* const kSoilIds[terra::kSoilCount] = {
     TEXT("Topsoil"), TEXT("Sand"), TEXT("Clay"), TEXT("Gravel"), TEXT("Mud"), TEXT("Bedrock"),
     TEXT("CoalOre"), TEXT("IronOre"), TEXT("CopperOre"), TEXT("GoldOre"), TEXT("Rubble")};

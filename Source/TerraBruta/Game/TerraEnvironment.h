@@ -1,4 +1,4 @@
-﻿// Sun, moon, sky, clouds, fog, sky light, post process and rain, all created from C++.
+// Sun, moon, sky, clouds, fog, sky light, post process and rain, all created from C++.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -21,7 +21,8 @@ class TERRABRUTA_API ATerraEnvironment : public AActor
 public:
     ATerraEnvironment();
     void Apply(float Hours, float RainMmPerHour);
-    void TickRain(float Dt, float RainMmPerHour, const FVector& Around);
+    struct FRoof { FTransform Frame; FBox Room; }; // closed cab, cm in the space of Frame
+    void TickRain(float Dt, float RainMmPerHour, const FVector& Around, TConstArrayView<FRoof> Roofs);
 
 private:
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;

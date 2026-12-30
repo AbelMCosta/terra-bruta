@@ -1,4 +1,4 @@
-﻿#include "Audio/TerraSoundscape.h"
+#include "Audio/TerraSoundscape.h"
 
 #include "Audio/TerraLiveWave.h"
 #include "Character/TerraCharacter.h"
@@ -6,6 +6,7 @@
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/World.h"
 #include "Game/TerraGameSubsystem.h"
+#include "Game/TerraPlaceables.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/PlatformMisc.h"
@@ -412,6 +413,17 @@ void UTerraSoundscape::Water(float Dt)
         const FVector To = WaterAt - Ear;
         S[FBed::Pan] = 0.6f * float(FVector::DotProduct(To, EarRight) / FMath::Max(To.Size(), 600.0));
         if (bInside) { S[FBed::Gain] *= 0.5f; S[FBed::Cut] = 1500.f; }
+    }
+    if (const ATerraPlaceable* Washer = World->GetWorld()->GetSubsystem<UTerraGameSubsystem>()->RunningWasher()) // jets on steel
+    {
+        const FVector To = Washer->GetActorLocation() - Ear;
+        const float Near = FMath::Square(FMath::Clamp(1.f - float(To.Size()) / 5000.f, 0.f, 1.f));
+        if (Near > WaterFlow)
+        {
+            S = Running(0.9f * Near, 3.f);
+            S[FBed::Pan] = 0.6f * float(FVector::DotProduct(To, EarRight) / FMath::Max(To.Size(), 600.0));
+            if (bInside) { S[FBed::Gain] *= 0.6f; S[FBed::Cut] = 2500.f; }
+        }
     }
     Set(Stream, S);
 }

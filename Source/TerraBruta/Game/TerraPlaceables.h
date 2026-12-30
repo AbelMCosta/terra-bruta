@@ -1,4 +1,4 @@
-// Conveyor belt, crusher and drain pump. The crusher has a model of its own (TerraPlaceableParts.h) and a solid body.
+// Conveyor belt, crusher, drain pump and concrete pipes that lead water under a fill. The crusher has a model of its own (TerraPlaceableParts.h) and a solid body.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -18,7 +18,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 
 // Saved to disk: append only.
-enum class ETerraPlaceable : uint8 { Conveyor, Crusher, Pump, Stake, Count };
+enum class ETerraPlaceable : uint8 { Conveyor, Crusher, Pump, Stake, Culvert, Washer, Count };
 
 struct FTerraParcel { terra::SoilLoad Load; float Dist = 0.f; };
 
@@ -53,11 +53,14 @@ public:
 
     void Build(ETerraPlaceable InType, bool bAsGhost);
     void SetGhostValid(bool bValid);
+    void SetPipe(int32 InSections);            // culvert only: how many sections it is long
+    int32 PipeSections() const { return Sections; }
     void Operate(float Dt);                    // real work, called by the game subsystem
     FVector IntakePoint() const;               // world cm, at ground level
     FVector OutputPoint() const;               // world cm
     float FootprintRadius() const;             // m
     bool Accept(const terra::SoilLoad& Load);  // material arriving at the intake
+    bool IsWashing() const { return Type == ETerraPlaceable::Washer && Run > 0.f; }
     void Flush();                              // drops everything held onto the ground (before removal)
     void SerializeContents(FArchive& Ar);
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -75,6 +78,10 @@ private:
     UStaticMeshComponent* AddPiece(TerraYard::EPiece Id, const FVector3f& At);
     UInstancedStaticMeshComponent* AddMany(TerraYard::EPiece Id, int32 Num, bool bGrains);
     void BuildCrusher();
+    void BuildWasher();
+    void AddDust();
+    void Wash(float Dt);
+    void SolidPipe();
     void MakeSolid();
     void DropSolid();
     void MoveCrusher(float Dt);
@@ -108,5 +115,9 @@ private:
     uint32 Seed = 1;
     float BeltPhase = 0.f;
     float WorkTimer = 0.f;
+    int32 Sections = 0;             // culvert
+    TWeakObjectPtr<class ATerraVehicleActor> Washed; // washer: the machine that is being cleaned
+    bool bToldWasher = false;
+    bool bChoked = false;           // culvert: a mouth is under earth
     bool bGhost = false;
 };

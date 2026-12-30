@@ -111,13 +111,15 @@ void SetJoint(ToolSpec& t, int i, float lo, float hi, float start, float rate, f
     t.torque[i] = torque;
 }
 
-// ---- 20 t crawler dozer, 150 kW, 3.2 m semi-U blade ----
+// ---- 20 t crawler dozer, 3.2 m semi-U blade ----
+// Half as much engine again as the real class has (150 kW): with the real figure it crawled in first gear in every deep
+// cut, which felt weak to play.
 Spec Dozer()
 {
     Spec s;
     s.type = EVehicle::Dozer;
     s.body[0] = {20000.f, {0.1f, 0.f, 0.95f}, {4.6f, 2.5f, 1.9f}};
-    s.engine = Diesel(950.f, 750.f, 2000.f, 4.f, 380.f);
+    s.engine = Diesel(1235.f, 750.f, 2000.f, 4.f, 440.f);
     s.gears = {215.f, 122.f, 68.f};      // 3.6 / 6.2 / 11 km/h
     s.reverse = 95.f;                    // 8 km/h
     s.stall = 165.f;

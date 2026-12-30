@@ -109,7 +109,7 @@ static void Rear(FTerraVehicleModel& V, FTerraMesh& M, FTerraMesh& D)
     FCockpit P;
     P.Hips = Cab.Hips; P.Floor = Cab.Mat(); P.Front = Cab.Reach(); P.WheelZ = 0.29f;
     P.Right = { { ETerraGive::Throttle, V3(0.f, 1.f, 0.f), 14.f } };
-    P.bGauges = false; P.bTablet = true;
+    P.bGauges = false; P.bTablet = true; P.Room = [&](float Z) { return Cab.Room(Z); };
     P.Tablet = V3(0.57f, 0.43f, 0.40f); P.TabletRoll = 9.f; P.Mount = V3(0.62f, 0.50f, 0.13f); // beside the drum, on a stalk from the sill
     V.ViewBack = 0.12f; V.ViewUp = 0.10f; V.ViewWide = 20.f; V.ViewPitch = -27.f;
     Cockpit(V, M, D, P);

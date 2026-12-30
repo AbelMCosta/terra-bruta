@@ -5,6 +5,7 @@
 #include "Game/TerraGrade.h"
 #include "GameFramework/PlayerController.h"
 #include "Physics/TerraPropsActor.h"
+#include "Soil/SoilModel.h"
 #include "TerraWorldSubsystem.h"
 #include "UI/TerraKeys.h"
 #include "Vehicles/TerraVehicleActor.h"
@@ -187,7 +188,8 @@ void UTerraGameSubsystem::CompleteMission(int32 Index)
     OnMissionsChanged.Broadcast();
 }
 
-// Fraction of the staked road that meets the limits; -1 when there is no usable trace.
+// How far the staked road is done, 0..1; -1 when there is no usable trace. Every pass of the roller counts: each of the five
+// points across a stretch gives its share, from half the compaction asked for up to all of it. Slope, bumps and water halve it.
 float UTerraGameSubsystem::MeasureRoad(const FVector& From, const FVector& To, bool bNeedGravel, float& OutGoodMetres, FTerraRoadCheck* Check) const
 {
     OutGoodMetres = 0.f;
@@ -211,7 +213,8 @@ float UTerraGameSubsystem::MeasureRoad(const FVector& From, const FVector& To, b
     }
     if (Check) { Check->Bad.Init(false, Line.Num() / 4 + 1); }
     const terra::ITerrain& T = World()->Terrain();
-    int32 Good = 0, Total = 0;
+    int32 Total = 0;
+    float Done = 0.f;
     for (int32 I = First - First % 4; I + 4 <= Last; I += 4)
     {
         const FVector3f P = Line[I].Pos, Q = Line[I + 4].Pos;
@@ -221,15 +224,18 @@ float UTerraGameSubsystem::MeasureRoad(const FVector& From, const FVector& To, b
         const FVector2f Right(-Dir.Y / Length, Dir.X / Length);
         float Lo = UE_BIG_NUMBER, Hi = -UE_BIG_NUMBER;
         int32 Gravel = 0;
-        bool bPacked = true, bDry = true;
-        float Packed = 0.f;
+        bool bPacked = true, bDry = true, bSoaked = false;
+        float Packed = 0.f, Share = 0.f;
         for (float S = -2.5f; S <= 2.5f; S += 1.25f)
         {
             const terra::TerrainSample Sample = T.Sample(P.X + Right.X * S, P.Y + Right.Y * S);
             const float Residual = Sample.height + S * FMath::Tan(Line[I].Bank);
             Lo = FMath::Min(Lo, Residual);
             Hi = FMath::Max(Hi, Residual);
-            bPacked &= Sample.compaction >= (bNeedGravel ? 0.4f : 0.6f);
+            const float Need = bNeedGravel ? 0.4f : 0.6f;
+            bPacked &= Sample.compaction >= Need;
+            Share += 0.2f * FMath::Clamp(2.f * Sample.compaction / Need - 1.f, 0.f, 1.f);
+            bSoaked |= Sample.compaction < Need && terra::PackedCompaction(Sample.soil, Sample.moisture, 4.e5f) < Need;
             bDry &= Sample.waterDepth < 0.05f;
             Packed += 0.2f * Sample.compaction;
             Gravel += Sample.soil == terra::ESoil::Gravel ? 1 : 0;
@@ -239,18 +245,20 @@ float UTerraGameSubsystem::MeasureRoad(const FVector& From, const FVector& To, b
         if (Check)
         {
             Check->Loose += bPacked ? 0.f : Length;
+            Check->Soaked += bSoaked ? Length : 0.f;
             Check->Wet += bDry ? 0.f : Length;
             Check->Steep += Slope <= 0.12f ? 0.f : Length;
             Check->Uneven += Hi - Lo <= 0.25f ? 0.f : Length;
             Check->Compaction += Packed;
             Check->Bad[I / 4] = !bOk;
         }
-        if (bNeedGravel) { bOk &= Gravel >= 3; }
+        if (bNeedGravel && Gravel < 3) { bOk = false; Share = 0.f; }
         ++Total;
-        if (bOk) { ++Good; OutGoodMetres += Length; }
+        Done += bDry && Slope <= 0.12f && Hi - Lo <= 0.25f ? Share : 0.5f * Share;
+        if (bOk) { OutGoodMetres += Length; }
     }
     if (Check) { Check->Compaction /= FMath::Max(1, Total); }
-    return Total > 0 ? float(Good) / Total : -1.f;
+    return Total > 0 ? Done / Total : -1.f;
 }
 
 void UTerraGameSubsystem::TickMissions(float Dt)
@@ -308,8 +316,9 @@ void UTerraGameSubsystem::TickMissions(float Dt)
                 continue;
             }
             // One line for each limit that is not met: what to do and over how many metres.
-            TArray<FText> Lines = { FText::Format(LOCTEXT("HaulO", "Estrada dentro dos limites: {0}"), FText::AsPercent(Part)) };
-            if (Check.Loose > 0.f) { Lines.Add(FText::Format(LOCTEXT("HaulLoose", "Falta calcar: {0} m (média {1}, mínimo 60 %)"), Whole(Check.Loose), FText::AsPercent(Check.Compaction))); }
+            TArray<FText> Lines = { FText::Format(LOCTEXT("HaulO", "Estrada pronta: {0} (aos 95 % está feita)"), FText::AsPercent(Part)) };
+            if (Check.Loose > 0.f) { Lines.Add(FText::Format(LOCTEXT("HaulLoose", "Falta calcar: {0} m (média {1}, mínimo 60 %). Passa o rolo nos 5 m de largura toda"), Whole(Check.Loose), FText::AsPercent(Check.Compaction))); }
+            if (Check.Soaked > 0.f) { Lines.Add(FText::Format(LOCTEXT("HaulSoaked", "Terra molhada demais para calcar: {0} m (deixa secar, drena ou cobre com brita)"), Whole(Check.Soaked))); }
             if (Check.Steep > 0.f) { Lines.Add(FText::Format(LOCTEXT("HaulSteep", "Subida acima de 12 %: {0} m"), Whole(Check.Steep))); }
             if (Check.Uneven > 0.f) { Lines.Add(FText::Format(LOCTEXT("HaulUneven", "Piso desigual nos 5 m de largura: {0} m"), Whole(Check.Uneven))); }
             if (Check.Wet > 0.f) { Lines.Add(FText::Format(LOCTEXT("HaulWet", "Com água: {0} m"), Whole(Check.Wet))); }

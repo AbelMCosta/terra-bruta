@@ -1,4 +1,4 @@
-﻿// What the driver works with, laid out from the hips so that every control is within reach of the arms and legs.
+// What the driver works with, laid out from the hips so that every control is within reach of the arms and legs.
 // Each lever, wheel and pedal is a mesh of its own that turns about its pivot; the grip points of the hands and feet are given
 // in the space of the same lever, so the pose of the driver cannot drift away from what is drawn.
 #include "Vehicles/TerraVehicleParts.h"
@@ -226,8 +226,27 @@ void Cockpit(FTerraVehicleModel& V, FTerraMesh& M, FTerraMesh& D, const FCockpit
     }
     if (C.bTablet)
     {
-        const V3 At = H + C.Tablet, Out = (At - Eye).GetSafeNormal();
-        Screen(3, At, FVector2f(0.095f, 0.1457f));
+        // The windscreen is raked and the display leans with the line of sight: its upper corner reaches furthest. It comes
+        // towards the eyes and gets smaller by the same share, which looks the same from the seat, until all of it is inside.
+        const V3 Far = H + C.Tablet - Eye, Out = Far.GetSafeNormal();
+        const FVector2f Full(0.095f, 0.1457f);
+        const FQuat4f Face = FRotator3f(FMath::RadiansToDegrees(FMath::Atan2(-Far.Z, Far.Size2D())), FMath::RadiansToDegrees(FMath::Atan2(-Far.Y, -Far.X)), C.TabletRoll).Quaternion();
+        constexpr float Clear = 0.025f;
+        float Share = 1.f;
+        const auto Fits = [&]
+        {
+            for (int32 K = 0; K < 8; ++K)
+            {
+                const V3 Q = Eye + Far * Share + Face.RotateVector(V3(K & 1 ? 0.050f : -0.044f, (K & 2 ? 1.f : -1.f) * (Full.X * Share + 0.024f), K & 4 ? Full.Y * Share + 0.029f : -Full.Y * Share - 0.018f));
+                const V2 In = C.Room(Q.Z);
+                if (Q.X > In.X - Clear || FMath::Abs(Q.Y - H.Y) > In.Y - Clear) { return false; }
+            }
+            return true;
+        };
+        if (C.Room) { while (Share > 0.55f && !Fits()) { Share -= 0.01f; } }
+        UE_LOG(LogTerra, Display, TEXT("Cab display at %.0f %% of its distance, %s"), Share * 100.f, !C.Room || Fits() ? TEXT("inside the glass") : TEXT("STILL THROUGH THE GLASS"));
+        const V3 At = Eye + Far * Share;
+        Screen(3, At, Full * Share);
         M.Mat = ETerraMat::Frame; // arm to the pillar or the sill
         M.Cylinder(At + Out * 0.036f, At + Out * 0.060f, 0.026f, 18, 0.005f);
         M.Tube({ At + Out * 0.055f, At + Out * 0.095f + V3(0.f, 0.02f, 0.f), H + C.Mount }, 0.013f, 10);

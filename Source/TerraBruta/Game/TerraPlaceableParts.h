@@ -39,7 +39,14 @@ const V3 MotorAxis(1.30f, FlyY, 1.32f);      // from House
 constexpr float MotorPulley = 0.14f;
 constexpr int32 Pans = 26, Cleats = 35;      // round the apron and the belt
 
-enum class EPiece : uint8 { Body, Jaw, FlyWheel, Pan, Cleat, Stone0, Stone1, Stone2, Clod0, Clod1, Count };
+// Concrete pipe, laid in sections along X. The origin lies on its floor, at the inlet.
+constexpr float PipeSection = 2.5f, PipeInner = 0.60f, PipeOuter = 0.75f;
+
+// Pressure washer of the yard: two frames with nozzles, machines drive through between them along X.
+constexpr float WashY = 3.1f, WashNozzleY = 2.88f, WashTop = 3.05f; // m
+inline const float WashX[2] = {-0.6f, 0.6f};
+
+enum class EPiece : uint8 { Body, Jaw, FlyWheel, Pan, Cleat, Stone0, Stone1, Stone2, Clod0, Clod1, Pipe, Washer, Count };
 struct FPiece
 {
     void (*Build)(FTerraMesh& M, FTerraMesh& Detail); // Detail: bolts and wires, only drawn close up

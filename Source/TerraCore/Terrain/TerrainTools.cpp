@@ -459,6 +459,13 @@ float Terrain::Press(const Vec3& pos, float radius, float pressurePa, float pack
     constexpr float kPackRate = 4.f, kShakenRate = 10.f; // 1/s
     const float pack = 1.f - std::exp(-(packPa > pressurePa ? kShakenRate : kPackRate) * dt);
 
+    // Squeezed soil goes where it is free to rise, not onto what already stands high beside the wheel; with high ground all
+    // around it has nowhere to go. Spread evenly, soaked clay that kept flowing back under a stuck wheel grew into pyramids.
+    constexpr float kRim = 0.6f; // m above the soil under the wheel
+    float open[256], space = 0.f;
+    for (int n = 0; n < nRing; ++n) space += open[n] = Clamp((meanIn + kRim - g.h[ring[n]]) / 0.15f, 0.f, 1.f);
+    const float give = std::min(1.f, 4.f * space / std::max(1, nRing));
+
     Mix moved;
     bool rockHit = false;
     float after = 0.f;
@@ -473,7 +480,7 @@ float Terrain::Press(const Vec3& pos, float radius, float pressurePa, float pack
         g.comp[i] = packed;
         const float hPacked = ColumnHeight(g.col[i], packed);
         // High spots under the contact patch carry more load: the rut bottom ends up flat.
-        const float want = nRing ? sink + 0.3f * pack * Clamp(h0 - meanIn, -0.1f, 0.1f) : 0.f;
+        const float want = nRing ? give * sink + 0.3f * pack * Clamp(h0 - meanIn, -0.1f, 0.1f) : 0.f;
         const float push = want - (h0 - hPacked);
         if (push > 5e-5f) { TakeTop(i, push, false, moved, rockHit); g.comp[i] = std::max(g.comp[i], packed); }
         const float h1 = ColumnHeight(g.col[i], g.comp[i]);
@@ -483,12 +490,14 @@ float Terrain::Press(const Vec3& pos, float radius, float pressurePa, float pack
     if (moved.any)
         for (int n = 0; n < nRing; ++n)
         {
+            if (space > 0.f && open[n] <= 0.f) continue;
+            const float part = space > 0.f ? open[n] / space : 1.f / nRing;
             // On bare rock the soil keeps the firmness it was pressed out with.
             const Column& to = g.col[ring[n]];
             bool bare = LooseSum(to) <= 0.f;
             for (float b : to.bank) bare = bare && b <= 0.f;
             const float had = g.comp[ring[n]];
-            for (int s = 0; s < kSoilCount; ++s) AddLooseOne(ring[n], s, moved.eq[s] / nRing, moist);
+            for (int s = 0; s < kSoilCount; ++s) AddLooseOne(ring[n], s, moved.eq[s] * part, moist);
             if (bare) g.comp[ring[n]] = g.comp[centre];
             // Soil squeezed aside leaves in one piece, nearly as firm as it was: only fresh soil is loose. Mud flows and keeps nothing.
             else if (had > 0.f) g.comp[ring[n]] += 0.95f * std::max(0.f, 1.f - 10.f * wet) * g.comp[centre] * std::max(0.f, 1.f - g.comp[ring[n]] / had);

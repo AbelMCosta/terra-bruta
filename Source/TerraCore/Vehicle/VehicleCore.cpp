@@ -436,6 +436,10 @@ void Machine::PreSubstep(float dt)
         TailLoad += (tail - TailLoad) * std::min(1.f, 10.f * dt);
         // The blade holds and the tail comes up: he takes his foot off before the machine goes over it. Reverse still works.
         if (gas > 0.f && fwd.z < -0.21f && TailUp()) gas = 0.f;
+        // Climbing with the blade hanging free below the tracks: at full speed over the crest it would stab into the far side.
+        const bool hanging = !In.autoGrade && fwd.z > 0.12f && Blade.soil.cutDepth < 0.02f && (St.joint[0] < 0.03f || In.hydraulic[0] < -0.1f);
+        CrestTimer = hanging ? 1.f : std::max(0.f, CrestTimer - dt);
+        if (CrestTimer > 0.f && gas > 0.f) gas *= Clamp((1.5f - Speed) / 0.4f, 0.f, 1.f);
     }
     Throttle = Approach(Throttle, gas, dt * 5.f);
     for (int i = 0; i < 4; ++i) Hyd[i] = Approach(Hyd[i], In.hydraulic[i], dt * 6.f);

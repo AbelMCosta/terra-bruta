@@ -3,6 +3,8 @@
   "language": "English",
   "texts": {
     "TerraGame": {
+      "PipeStart": "Pipe: mark the first end, on the bottom at one side",
+      "PipeEnd": "Pipe: mark the other end. {0} m, {1} €",
       "Earned": "+{0} € ({1})",
       "NoMoney": "Not enough money: you need {0} €.",
       "PlaceHelp": "Placing: click/{0} confirms, right button cancels, {1} {2} rotates.",
@@ -51,9 +53,10 @@
       "Completed": "Job completed: {0}",
       "ClearO": "Trees left to fell: {0}",
       "HaulEnds": "Nearest: {0} m from the deposit and {1} m from the crusher (max. 25)",
-      "HaulLoose": "Still to compact: {0} m (mean {1}, minimum 60 %)",
+      "HaulSoaked": "Soil too wet to compact: {0} m (let it dry, drain it or cover it with gravel)",
+      "HaulLoose": "Still to compact: {0} m (mean {1}, minimum 60 %). Roll the full 5 m width",
       "HaulNoStakes": "Place stakes starting at the ore deposit and ending at the crusher.",
-      "HaulO": "Road within limits: {0}",
+      "HaulO": "Road finished: {0} (done at 95 %)",
       "HaulSteep": "Steeper than 12 %: {0} m",
       "OreO": "Ore delivered: {0} / 10 t",
       "DrainO": "Water left: {0} (goal: 15 %)",
@@ -227,6 +230,11 @@
       "Rubble": "Fragmented rock", "DryEarth": "Dry earth", "WetEarth": "Wet earth", "PackedEarth": "Compacted earth", "Topsoil": "Topsoil", "Sand": "Sand", "Clay": "Clay", "Gravel": "Gravel", "Mud": "Mud", "Bedrock": "Rock", "Coal": "Coal", "Iron": "Iron ore", "Copper": "Copper ore", "Gold": "Gold ore"
     },
     "TerraWidgets": { "BackHint": "Esc / B: back", "No": "Cancel", "Yes": "Confirm" },
+    "TerraPlaceables": {
+      "WashHint": "Pressure washer: stop the machine between the two columns to wash it.",
+      "WashDone": "Machine washed.",
+      "PipeChoked": "One end of the pipe is covered with earth: clear it to let the water through."
+    },
     "TerraItems": {
       "Dozer.name": "Gaterpilha G8 bulldozer", "Dozer.description": "Pushes, levels and rips.",
       "Loader.name": "JáCabe 45 wheel loader", "Loader.description": "Loads trucks and conveyors.",
@@ -238,6 +246,7 @@
       "Conveyor.name": "Conveyor belt", "Conveyor.description": "Picks up material at the intake and drops it at the far end.",
       "Crusher.name": "Crusher", "Crusher.description": "Turns rock into gravel.",
       "Pump.name": "Drainage pump", "Pump.description": "Sucks up water and discharges it 25 m away, in the direction you choose.",
+      "Culvert.name": "Concrete pipe", "Culvert.description": "Mark both ends and cover it with earth: the water runs through. Price per 2.5 m.",
       "Stake.name": "Grade stake", "Stake.description": "Sets the surface of a road."
     },
     "TerraGrading": {

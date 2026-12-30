@@ -343,8 +343,10 @@ static void Cabin(FTerraVehicleModel& V, FTerraMesh& M, FTerraMesh& D)
     M.Mat = ETerraMat::Interior;
     M.Box(V3(0.52f, CabY, 1.25f), V3(0.24f, 0.22f, 0.12f), 0.03f);
     FCockpit P;
+    V.RoofPart = EPart::Cab;
+    V.Roof = FBox3f(V3(CabX - 0.03f, CabY - CabH, Deck), V3(1.62f, CabY + CabH, CabTop + 0.12f));
     P.Frame = EPart::Cab; P.Hips = V3(0.55f, CabY, 1.75f); P.Floor = Deck + 0.096f; P.Front = 0.88f; P.bWheel = false; P.bTravel = true; P.bGauges = false; P.Lever = V3(0.10f, 0.f, 0.035f);
-    P.bTablet = true; P.FeetAt = 0.65f; P.FeetWide = 0.082f; // legs stretched out, feet together: they show between the knees
+    P.bTablet = true; P.Room = [&](float Z) { return V2(Fx(Z) - 0.015f, Hy(Z) - 0.03f); }; P.FeetAt = 0.65f; P.FeetWide = 0.082f; // legs stretched out, feet together: they show between the knees
     V.ViewBack = 0.12f; V.ViewUp = 0.10f; V.ViewWide = 20.f; V.ViewPitch = -28.f;
     const V3 Fore(0.f, 1.f, 0.f), Right(-1.f, 0.f, 0.f);
     P.Left = { { ETerraGive::Tool1, Fore, -14.f }, { ETerraGive::Tool3, Right, 12.f } };

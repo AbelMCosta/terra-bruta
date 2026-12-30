@@ -29,6 +29,8 @@ public:
     virtual void UnPossessed() override;
 
     void ApplyLook(const FTerraCharacterLook& NewLook);
+    float Grime() const { return Dirt; }
+    void Rinse(float Amount) { Dirt = FMath::Max(0.f, Dirt - Amount); Wet = 1.f; } // pressure washer
     const FTerraCharacterLook& Look() const { return CurrentLook; }
     void SetSeated(ATerraVehicleActor* Vehicle);     // null = standing up
     // By the machine, once its seat and controls have moved.

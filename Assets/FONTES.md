@@ -1,4 +1,4 @@
-﻿# Texturas digitalizadas (CC0)
+# Texturas digitalizadas (CC0)
 
 Uso livre, incluindo comercial, sem atribuicao obrigatoria. Resolucao 2K.
 
@@ -25,5 +25,6 @@ Uso livre, incluindo comercial, sem atribuicao obrigatoria. Resolucao 2K.
 | steel | [Metal027](https://ambientcg.com/a/Metal027) | ambientCG | color, height, metal, normal, rough |
 | fabric | [Fabric061](https://ambientcg.com/a/Fabric061) | ambientCG | ao, color, height, normal, rough |
 | leather | [Leather037](https://ambientcg.com/a/Leather037) | ambientCG | color, height, normal, rough |
+| concrete | [Concrete034](https://ambientcg.com/a/Concrete034) | ambientCG | color, height, normal, rough |
 
 `arm` = R oclusao ambiente, G rugosidade, B metalico. `normal` = convencao DirectX (a do Unreal).

@@ -120,7 +120,8 @@ bool UTerraGameSubsystem::Buy(FName ItemId)
         PlaceBank = 0.f;
         const ETerraPlaceable Type = ItemId == TEXT("Conveyor") ? ETerraPlaceable::Conveyor
             : ItemId == TEXT("Crusher") ? ETerraPlaceable::Crusher
-            : ItemId == TEXT("Pump") ? ETerraPlaceable::Pump : ETerraPlaceable::Stake;
+            : ItemId == TEXT("Pump") ? ETerraPlaceable::Pump
+            : ItemId == TEXT("Culvert") ? ETerraPlaceable::Culvert : ETerraPlaceable::Stake;
         Ghost = SpawnPlaceable(static_cast<uint8>(Type), FTransform(PoiLocation(terra::MapPoi::Depot)), false);
         if (Ghost) { Ghost->Build(Type, true); Ghost->SetActorHiddenInGame(true); }
         Notify(FText::Format(LOCTEXT("PlaceHelp", "Posiciona: clique/{0} confirma, botão direito cancela, {1} {2} roda."), TerraKeys::Label(ETerraKey::Confirm), TerraKeys::Label(ETerraKey::RotateLeft), TerraKeys::Label(ETerraKey::RotateRight)));
@@ -154,6 +155,7 @@ ATerraVehicleActor* UTerraGameSubsystem::DeliverVehicle(ETerraVehicle Type)
         {
             if (V.IsValid() && V->Core() && FVector::Dist2D(TerraUnits::ToUE(V->Core()->ModelTransform().pos), Where) < 700.f) { bFree = false; break; }
         }
+        for (const ATerraPlaceable* P : Placeables) { if (P && FVector::Dist2D(P->GetActorLocation(), Where) < (P->FootprintRadius() + 3.f) * 100.f) { bFree = false; } }
         if (bFree) { break; }
     }
     return World()->SpawnVehicle(Type, GroundAt(Where, 0.1f), 0.f);
@@ -338,6 +340,41 @@ ATerraCharacter* UTerraGameSubsystem::SpawnCharacter(APlayerController* Player, 
     return C;
 }
 
+// The pressure washer belongs to the yard: never saved, set up in every session on the flattest free side.
+void UTerraGameSubsystem::AddWasher()
+{
+    const FVector Depot = PoiLocation(terra::MapPoi::Depot);
+    const terra::ITerrain& T = World()->Terrain();
+    FTransform Best(Depot);
+    float Least = 1.e9f;
+    for (int32 I = 0; I < 12; ++I)
+    {
+        const float Angle = UE_PI * (0.75f + I / 6.f);
+        const FVector At = Depot + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0) * 1950.0;
+        const FVector Ahead(-FMath::Sin(Angle), FMath::Cos(Angle), 0.0), Side(-Ahead.Y, Ahead.X, 0.0); // driven through along the edge of the yard
+        float Lo = 1.e9f, Hi = -1.e9f, Bad = 0.02f * I;
+        for (int32 X = -3; X <= 3; ++X) for (int32 Y = -2; Y <= 2; ++Y)
+        {
+            const FVector P = At + Ahead * (X * 200.0) + Side * (Y * 220.0);
+            const terra::TerrainSample S = T.Sample(float(P.X * 0.01), float(P.Y * 0.01));
+            Lo = FMath::Min(Lo, S.height); Hi = FMath::Max(Hi, S.height);
+            Bad += S.waterDepth;
+        }
+        Bad += Hi - Lo;
+        for (const TWeakObjectPtr<ATerraVehicleActor>& V : World()->Vehicles()) { if (V.IsValid() && FVector::Dist2D(V->GetActorLocation(), At) < 800.0) { Bad += 100.f; } }
+        for (const ATerraPlaceable* P : Placeables) { if (P && FVector::Dist2D(P->GetActorLocation(), At) < 900.0) { Bad += 100.f; } }
+        if (Props()) { Bad += 10.f * (Props()->LooseRocks(At, 500.f) + Props()->StandingTrees(At, 500.f)); }
+        if (Bad < Least) { Least = Bad; Best = FTransform(Ahead.Rotation(), GroundAt(At)); }
+    }
+    if (ATerraPlaceable* P = SpawnPlaceable(static_cast<uint8>(ETerraPlaceable::Washer), Best, true)) { Placeables.Add(P); }
+}
+
+const ATerraPlaceable* UTerraGameSubsystem::RunningWasher() const
+{
+    for (const ATerraPlaceable* P : Placeables) { if (P && P->IsWashing()) { return P; } }
+    return nullptr;
+}
+
 void UTerraGameSubsystem::BeginSession(APlayerController* Player)
 {
     if (bSessionStarted || !Running()) { return; }
@@ -351,6 +388,7 @@ void UTerraGameSubsystem::BeginSession(APlayerController* Player)
     {
         Placeables.Add(C);
     }
+    AddWasher();
     const FVector Depot = PoiLocation(terra::MapPoi::Depot);
     DeliverVehicle(ETerraVehicle::Dozer);
     SpawnCharacter(Player, GroundAt(Depot, 1.f), 0.f);
@@ -420,6 +458,7 @@ void UTerraGameSubsystem::UpdatePlacement(const FVector& ViewOrigin, const FVect
     bPlaceValid = false;
     if (!Hit.hit) { return; }
 
+    if (Ghost->Type == ETerraPlaceable::Culvert) { UpdatePipe(TerraUnits::ToUE(Hit.point)); return; }
     const bool bStake = Ghost->Type == ETerraPlaceable::Stake;
     const FVector Point = TerraUnits::ToUE(Hit.point);
     PlaceTransform = FTransform(FRotator(0.f, PlaceYaw, bStake ? PlaceBank : 0.f),
@@ -448,22 +487,71 @@ void UTerraGameSubsystem::UpdatePlacement(const FVector& ViewOrigin, const FVect
     Ghost->SetGhostValid(bValid);
 }
 
+// A pipe is laid from one point of the ground to another, in whole sections, down to the bottom of the water.
+void UTerraGameSubsystem::UpdatePipe(const FVector& Point)
+{
+    constexpr double Piece = TerraYard::PipeSection * 100.0, Bed = 5.0; // cm; its floor lies this much above the ground, the wall below
+    constexpr int32 Longest = 16;                                       // sections
+    const terra::ITerrain& T = World()->Terrain();
+    const FVector From = PipeFrom.Get(Point + FVector(0.0, 0.0, Bed));
+    FVector Way = FVector(Point.X - From.X, Point.Y - From.Y, 0.0);
+    const int32 Pieces = PipeFrom.IsSet() ? FMath::Clamp(FMath::RoundToInt32(Way.Size() / Piece), 1, Longest) : 1;
+    Way = Way.Size() > 50.0 ? Way.GetSafeNormal() : FRotator(0.f, PlaceYaw, 0.f).Vector();
+    FVector To = From + Way * (Pieces * Piece);
+    To.Z = T.HeightAt(float(To.X * 0.01), float(To.Y * 0.01)) * 100.0 + Bed;
+    PlaceTransform = FTransform((To - From).Rotation(), From);
+    Ghost->SetPipe(Pieces);
+    Ghost->SetActorTransform(PlaceTransform);
+
+    const terra::Vec3 O = T.Origin();
+    bPlaceValid = FMath::Abs(To.Z - From.Z) <= 0.2 * Pieces * Piece;
+    for (const FVector& P : {From, To})
+    {
+        const float X = float(P.X * 0.01) - O.x, Y = float(P.Y * 0.01) - O.y;
+        bPlaceValid &= X > 6.f && Y > 6.f && X < (T.CellsX() - 1) * T.CellSize() - 6.f && Y < (T.CellsY() - 1) * T.CellSize() - 6.f;
+    }
+    for (const TWeakObjectPtr<ATerraVehicleActor>& V : World()->Vehicles())
+    {
+        if (!V.IsValid() || !V->Core()) { continue; }
+        const FVector At = TerraUnits::ToUE(V->Core()->ModelTransform().pos);
+        if (FMath::PointDistToSegment(FVector(At.X, At.Y, 0.0), FVector(From.X, From.Y, 0.0), FVector(To.X, To.Y, 0.0)) < 350.0) { bPlaceValid = false; }
+    }
+    Ghost->SetGhostValid(bPlaceValid);
+}
+
+FText UTerraGameSubsystem::PlacingHint() const
+{
+    if (!Ghost || Ghost->Type != ETerraPlaceable::Culvert) { return FText::GetEmpty(); }
+    if (!PipeFrom.IsSet()) { return LOCTEXT("PipeStart", "Tubo: marca a primeira ponta, no fundo de um dos lados"); }
+    const FTerraShopItem* Item = ShopItems.FindByPredicate([this](const FTerraShopItem& I) { return I.Id == PlacingId; });
+    const int32 Pieces = Ghost->PipeSections();
+    return FText::Format(LOCTEXT("PipeEnd", "Tubo: marca a outra ponta. {0} m, {1} €"), FText::AsNumber(Pieces * TerraYard::PipeSection), FText::AsNumber(Item ? Item->Price * Pieces : 0));
+}
+
 void UTerraGameSubsystem::ConfirmPlacement()
 {
     if (!IsPlacing() || !Ghost) { return; }
     if (!bPlaceValid) { Notify(LOCTEXT("BadSpot", "Não é possível colocar aqui."), true); return; }
     const FTerraShopItem* Item = ShopItems.FindByPredicate([this](const FTerraShopItem& I) { return I.Id == PlacingId; });
-    if (!Item || !Spend(Item->Price)) { CancelPlacement(); return; }
     const ETerraPlaceable Type = Ghost->Type;
+    if (Type == ETerraPlaceable::Culvert && !PipeFrom.IsSet()) { PipeFrom = PlaceTransform.GetLocation(); return; } // now the other end
+    const int32 Pieces = Type == ETerraPlaceable::Culvert ? Ghost->PipeSections() : 1;
+    if (Item && Balance < Item->Price * Pieces)
+    {
+        Notify(FText::Format(LOCTEXT("NoMoney", "Dinheiro insuficiente: precisas de {0} €."), FText::AsNumber(Item->Price * Pieces)), true);
+        return;
+    }
+    if (!Item || !Spend(Item->Price * Pieces)) { CancelPlacement(); return; }
     bPlaceValid = false;
     if (Type == ETerraPlaceable::Stake) { AddGradeStake(PlaceTransform); return; }   // keep placing
-    if (ATerraPlaceable* P = SpawnPlaceable(static_cast<uint8>(Type), PlaceTransform, false)) { Placeables.Add(P); }
+    if (ATerraPlaceable* P = SpawnPlaceable(static_cast<uint8>(Type), PlaceTransform, false)) { P->SetPipe(Pieces); Placeables.Add(P); }
     if (Type != ETerraPlaceable::Conveyor) { CancelPlacement(); }
 }
 
 void UTerraGameSubsystem::CancelPlacement()
 {
     PlacingId = NAME_None;
+    PipeFrom.Reset();
     bPlaceValid = false;
     if (Ghost) { Ghost->Destroy(); Ghost = nullptr; }
 }
@@ -489,16 +577,18 @@ bool UTerraGameSubsystem::RemovePlaceableAt(const FVector& ViewOrigin, const FVe
         ATerraPlaceable* P = Placeables[I];
         if (!P || P->bFixed) { continue; }
         const FVector A = P->GetActorLocation();
-        const FVector B = P->Type == ETerraPlaceable::Conveyor ? A + P->GetActorForwardVector() * ATerraPlaceable::BeltLength * 100.f : A;
+        const FVector B = P->Type == ETerraPlaceable::Conveyor ? A + P->GetActorForwardVector() * ATerraPlaceable::BeltLength * 100.f
+            : P->Type == ETerraPlaceable::Culvert ? P->OutputPoint() : A;
         const FVector Flat(Point.X, Point.Y, A.Z);
         if (FMath::PointDistToSegment(Flat, A, FVector(B.X, B.Y, A.Z)) > P->FootprintRadius() * 100.f + 50.f) { continue; }
-        static const FName Ids[] = { TEXT("Conveyor"), TEXT("Crusher"), TEXT("Pump") };
-        const FName Id = Ids[FMath::Clamp(int32(P->Type), 0, 2)];
+        static const FName Ids[] = { TEXT("Conveyor"), TEXT("Crusher"), TEXT("Pump"), TEXT("Stake"), TEXT("Culvert") };
+        const FName Id = Ids[FMath::Clamp(int32(P->Type), 0, 4)];
+        const int32 Pieces = FMath::Max(1, P->PipeSections());
         const FTerraShopItem* Item = ShopItems.FindByPredicate([Id](const FTerraShopItem& S) { return S.Id == Id; });
         P->Flush();
         P->Destroy();
         Placeables.RemoveAt(I);
-        if (Item) { Earn(int32(Item->Price * TerraEconomy::ResaleFactor), LOCTEXT("Removed", "equipamento recolhido")); }
+        if (Item) { Earn(int32(Item->Price * Pieces * TerraEconomy::ResaleFactor), LOCTEXT("Removed", "equipamento recolhido")); }
         return true;
     }
     return false;
@@ -590,7 +680,16 @@ void UTerraGameSubsystem::Tick(float DeltaTime)
             FRotator Unused;
             PC->GetPlayerViewPoint(Around, Unused);
         }
-        Environment->TickRain(DeltaTime, Rain, Around);
+        TArray<ATerraEnvironment::FRoof, TInlineAllocator<8>> Roofs;
+        if (Rain > 0.1f)
+        {
+            for (TActorIterator<ATerraVehicleActor> It(GetWorld()); It; ++It)
+            {
+                ATerraEnvironment::FRoof Roof;
+                if (FVector::Dist2D(It->GetActorLocation(), Around) < 1800.0 && It->Roof(Roof.Frame, Roof.Room)) { Roofs.Add(Roof); } // the rain reaches 9 to 13 m
+            }
+        }
+        Environment->TickRain(DeltaTime, Rain, Around, Roofs);
     }
     for (ATerraPlaceable* P : Placeables) { if (P) { P->Operate(DeltaTime); } }
     TickSelling(DeltaTime);

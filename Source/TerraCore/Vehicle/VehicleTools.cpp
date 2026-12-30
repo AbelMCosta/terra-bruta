@@ -330,6 +330,12 @@ void Machine::Cut(Edge& e, int body, const EdgePose& pose, float room, float dt)
     const float d = e.soil.cutDepth, crush = GetSoilModel().material[static_cast<int>(ESoil::Bedrock)].crushStrength;
     float bearing = width * (0.05f + 0.25f * d) * EvaluateSoil(e.soil.soil, e.soil.moisture, comp).Bearing(d);
     bearing /= 1.f + 3.f * std::fabs(along);
+    if (S.type == EVehicle::Dozer)
+    {
+        // Nose down, the wide face of the blade lies on the soil and carries: only the edge can sink in like a knife.
+        const float sink = -B[0].model.rot.Rotate({1.f, 0.f, 0.f}).z, slope = sink / std::sqrt(std::max(0.05f, 1.f - sink * sink));
+        if (slope > 0.2f) bearing += width * std::min(d * (slope - 0.2f), 1.f) * EvaluateSoil(e.soil.soil, e.soil.moisture, comp).Bearing(0.5f * d);
+    }
     float deep = d;
     if (e.soil.blockedByRock) { bearing = crush; deep = std::max(d, 0.01f); }
     const float mv = felt({0.f, 0.f, 1.f});
@@ -380,6 +386,8 @@ void Machine::Dozer(float dt)
         lift = std::max(lift, Blade.soil.cutDepth > 0.30f || TailUp() ? 0.35f : 0.f);
         if (TailUp()) lift *= Clamp((0.45f - nose) / 0.10f, 0.f, 1.f);
     }
+    // Over a crest he carries the blade level with the tracks, however long the lever is held down.
+    if (!In.autoGrade && CrestTimer > 0.f && Blade.soil.cutDepth < 0.02f && St.joint[0] < 0.05f) lift = std::max(lift, St.joint[0] < 0.f ? 0.16f : 0.f);
     lift *= lift > 0.f ? std::max(0.15f, Clamp(1.f - 0.35f * Blade.draft / t.torque[0], 0.f, 1.f)) : Stall(Blade.up, t.downForce);
     if (Blade.soil.blockedByRock && Blade.soil.cutDepth > 0.03f && lift <= 0.f) lift = 0.05f; // rides up on rock
     const float share = In.autoGrade ? (Running ? 1.f : 0.f) : flow;

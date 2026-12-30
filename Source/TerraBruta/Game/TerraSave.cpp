@@ -23,7 +23,7 @@
 namespace TerraSaveFormat
 {
 constexpr uint32 Magic = 0x53564254;   // "TBVS"
-constexpr int32 Version = 2;          // 2: trees, rocks and chains. Raise it with every change of content; ApplySave keeps reading the older ones
+constexpr int32 Version = 3;          // 2: trees, rocks and chains. 3: concrete pipes. Raise it with every change of content; ApplySave keeps reading the older ones
 constexpr int32 HeaderSize = 16;
 
 FString Path(int32 Slot) { return FPaths::ProjectSavedDir() / TEXT("SaveGames") / FString::Printf(TEXT("terra_%d.tbs"), Slot); }
@@ -128,11 +128,11 @@ bool UTerraGameSubsystem::SaveGame(int32 Slot, bool bBackground)
     Ar << Stakes;
 
     int32 NumPlaced = 0;
-    for (ATerraPlaceable* P : Placeables) { NumPlaced += P ? 1 : 0; }
+    for (ATerraPlaceable* P : Placeables) { NumPlaced += P && P->Type != ETerraPlaceable::Washer ? 1 : 0; }
     Ar << NumPlaced;
     for (ATerraPlaceable* P : Placeables)
     {
-        if (!P) { continue; }
+        if (!P || P->Type == ETerraPlaceable::Washer) { continue; } // part of the yard
         uint8 Type = static_cast<uint8>(P->Type);
         bool bFixed = P->bFixed;
         FTransform Where = P->GetActorTransform();
@@ -309,7 +309,7 @@ bool UTerraGameSubsystem::ApplySave(const TArray<uint8>& Payload, int32 Version)
         bool bFixed = false;
         FTransform Where;
         Ar << Type << bFixed << Where;
-        if (Type >= static_cast<uint8>(ETerraPlaceable::Stake)) { break; }
+        if (Type == static_cast<uint8>(ETerraPlaceable::Stake) || Type >= static_cast<uint8>(ETerraPlaceable::Count)) { break; }
         if (ATerraPlaceable* P = SpawnPlaceable(Type, Where, bFixed))
         {
             P->SerializeContents(Ar);
@@ -342,6 +342,7 @@ bool UTerraGameSubsystem::ApplySave(const TArray<uint8>& Payload, int32 Version)
     if (Version >= 2) { Ar << PropBytes; }
     if (Version >= 2 && Props() && !Props()->LoadState(PropBytes)) { UE_LOG(LogTerra, Warning, TEXT("Props state rejected")); }
 
+    AddWasher(); // after the trees and rocks, which it avoids
     RaceClock = -1.f;
     SetWeather(Rain);
 

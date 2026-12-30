@@ -3,6 +3,8 @@
   "language": "Français",
   "texts": {
     "TerraGame": {
+      "PipeStart": "Tuyau : marquez le premier bout, au fond d'un des côtés",
+      "PipeEnd": "Tuyau : marquez l'autre bout. {0} m, {1} €",
       "Earned": "+{0} € ({1})",
       "NoMoney": "Pas assez d'argent : il te faut {0} €.",
       "PlaceHelp": "Placement : clic/{0} confirme, bouton droit annule, {1} {2} pivote.",
@@ -51,9 +53,10 @@
       "Completed": "Mission terminée : {0}",
       "ClearO": "Arbres à abattre : {0}",
       "HaulEnds": "Au plus près : à {0} m du gisement et {1} m du concasseur (max. 25)",
-      "HaulLoose": "Reste à compacter : {0} m (moyenne {1}, minimum 60 %)",
+      "HaulSoaked": "Terre trop mouillée pour être compactée : {0} m (laissez sécher, drainez ou couvrez de gravier)",
+      "HaulLoose": "Reste à compacter : {0} m (moyenne {1}, minimum 60 %). Passe le rouleau sur les 5 m de large",
       "HaulNoStakes": "Place des piquets du gisement jusqu'au concasseur.",
-      "HaulO": "Route conforme : {0}",
+      "HaulO": "Route prête : {0} (terminée à 95 %)",
       "HaulSteep": "Pente de plus de 12 % : {0} m",
       "OreO": "Minerai livré : {0} / 10 t",
       "DrainO": "Eau restante : {0} (objectif : 15 %)",
@@ -227,6 +230,11 @@
       "Rubble": "Roche fragmentée", "DryEarth": "Terre sèche", "WetEarth": "Terre humide", "PackedEarth": "Terre compactée", "Topsoil": "Terre végétale", "Sand": "Sable", "Clay": "Argile", "Gravel": "Gravier", "Mud": "Boue", "Bedrock": "Roche", "Coal": "Charbon", "Iron": "Minerai de fer", "Copper": "Minerai de cuivre", "Gold": "Minerai d'or"
     },
     "TerraWidgets": { "BackHint": "Échap / B : retour", "No": "Annuler", "Yes": "Confirmer" },
+    "TerraPlaceables": {
+      "WashHint": "Nettoyeur haute pression : arrêtez la machine entre les deux colonnes pour la laver.",
+      "WashDone": "Machine lavée.",
+      "PipeChoked": "Un bout du tuyau est couvert de terre : dégagez-le pour laisser passer l'eau."
+    },
     "TerraItems": {
       "Dozer.name": "Bulldozer Gaterpilha G8", "Dozer.description": "Pousse, nivelle et défonce le sol.",
       "Loader.name": "Chargeuse JáCabe 45", "Loader.description": "Charge les camions et les convoyeurs.",
@@ -238,6 +246,7 @@
       "Conveyor.name": "Convoyeur", "Conveyor.description": "Prend le matériau à l'entrée et le déverse au bout.",
       "Crusher.name": "Concasseur", "Crusher.description": "Transforme la roche en gravier.",
       "Pump.name": "Pompe de drainage", "Pump.description": "Aspire l'eau et la rejette à 25 m, dans la direction choisie.",
+      "Culvert.name": "Tuyau en béton", "Culvert.description": "Marquez les deux bouts et couvrez-le de terre : l'eau passe dedans. Prix par 2,5 m.",
       "Stake.name": "Piquet de nivellement", "Stake.description": "Définit la surface d'une route."
     },
     "TerraGrading": {

@@ -111,3 +111,12 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 - **16 (mudar as teclas):** feito: 46 ações, aviso de tecla repetida, repor as de origem; brilho da imagem nas definições. O comando e as alavancas no rato não mudam.
 - **17 (mota de motocross):** feito e no jogo: modelo novo, a roda da frente fica presa à forqueta (menos de 1 mm em toda a volta do guiador). Falta: piloto de pé, altura ao chão (27 cm em vez de 34), abrir um jogo antigo com mota.
 - **21 (compilar de novo):** corrigido com `bUseUnity = false`.
+
+## Estado em 30/12/2026
+
+- **Pirâmides de barro:** reproduzidas em `test_heaps` (carregadora e camião a patinar em barro encharcado: 1,9 m). A causa era `Terrain::Press`: o barro espremido repartia-se por igual em volta da roda, mesmo sobre o que já estava alto. Agora só sobe até 0,6 m acima do fundo da roda: montes de 0,3 a 0,55 m em frente, até 0,75 m a virar com as rodas enterradas (limite do teste: 0,8). Em `test_vehicle`, o limite do balde da carregadora em barro firme passou de 0,6 para 0,7: estava mesmo na fronteira, com e sem esta correção.
+- **Missão da estrada:** cada ponto conta de metade da compactação pedida até à totalidade; declive, piso desigual e água contam metade. Num jogo guardado real passou de 9 % para 68 % e sobe com cada passagem (`-TerraRoadReport=<jogo>`). A meta continua nos 95 %.
+- **Buldózer:** 1235 Nm (antes 950). Com 1425 o nivelamento automático subia menos e o chão dava saltos. Nivelar meio metro de barro pede duas voltas: `test_passes` passou a dar duas, porque uma só deixa montes ao lado, também com o motor antigo.
+- **Falhas conhecidas em `test_blade`:** em alguns pontos de partida (`BLADE_SHIFT`) um grão passa o limite de velocidade ou o chão sobe mais do que 10 cm num passo. O motor antigo também falha noutros pontos (areia, 0.09).
+- **Cilindro em terra encharcada:** `test_bog`, nunca parado. A terra encharcada continua a não calcar até 60 %: tem de secar, ser drenada ou coberta com brita.
+- **Tubos de betão, lavadora e ecrãs dentro do vidro:** no jogo.

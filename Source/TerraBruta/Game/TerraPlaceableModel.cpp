@@ -2,6 +2,8 @@
 #include "Game/TerraPlaceables.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Character/TerraCharacter.h"
+#include "Game/TerraGameSubsystem.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -13,6 +15,8 @@
 #include "ProceduralMeshComponent.h"
 #include "TerraWorldSubsystem.h"
 #include "Vehicles/TerraVehicleActor.h"
+
+#define LOCTEXT_NAMESPACE "TerraPlaceables"
 
 using namespace TerraYard;
 
@@ -81,6 +85,90 @@ UInstancedStaticMeshComponent* ATerraPlaceable::AddMany(EPiece Id, int32 Num, bo
     return C;
 }
 
+void ATerraPlaceable::AddDust()
+{
+    UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Terra/Terrain/M_Dust.M_Dust"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+    if (!M) { return; }
+    DustMesh = NewObject<UProceduralMeshComponent>(this);
+    DustMesh->SetupAttachment(Root);
+    DustMesh->SetUsingAbsoluteLocation(true);
+    DustMesh->SetUsingAbsoluteRotation(true);
+    DustMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    DustMesh->SetCastShadow(false);
+    DustMesh->SetMaterial(0, M);
+    DustMesh->RegisterComponent();
+    DustMesh->SetWorldTransform(FTransform::Identity);
+}
+
+void ATerraPlaceable::BuildWasher()
+{
+    AddPiece(EPiece::Washer, V3::ZeroVector);
+    if (bGhost) { return; }
+    AddDust();
+    UTerraWorldSubsystem* W = GetWorld()->GetSubsystem<UTerraWorldSubsystem>();
+    if (!W || !W->IsRunning()) { return; }
+    terra::BodyDef D;
+    const auto Block = [&D](const V3& Mid, const V3& Half)
+    {
+        terra::Shape S;
+        S.type = terra::Shape::Box;
+        S.local.pos = terra::Vec3(Mid.X, Mid.Y, Mid.Z);
+        S.halfExtents = terra::Vec3(Half.X, Half.Y, Half.Z);
+        D.shapes.push_back(S);
+    };
+    for (float S : {-1.f, 1.f})
+    {
+        Block(V3(0.f, S * (WashY + 0.02f), 1.60f), V3(1.12f, 0.16f, 1.68f));
+        for (float X : {-1.75f, 1.75f}) { Block(V3(X, S * WashY, 0.45f), V3(0.085f, 0.085f, 0.55f)); }
+    }
+    Block(V3(0.f, WashY + 1.25f, 0.80f), V3(1.25f, 0.62f, 0.85f));
+    D.mass = 1000.f;
+    D.transform = TerraUnits::ToCore(GetActorTransform());
+    D.flags = terra::BodyKinematic;
+    D.userTag = terra::TagStatic;
+    Body = W->Sim().CreateBody(D);
+}
+
+// Cleans whoever stands between the frames, and draws the jets while it runs.
+void ATerraPlaceable::Wash(float Dt)
+{
+    constexpr float Rate = 0.1f, Start = 0.15f, Clean = 0.06f; // of the dirt per second; dirt at which it starts and stops
+    Run = FMath::Max(0.f, Run - Dt);
+    const FTransform Here = GetActorTransform();
+    const auto Between = [&Here](const FVector& At, double Reach)
+    {
+        const FVector L = Here.InverseTransformPosition(At) * 0.01;
+        return FMath::Abs(L.X) < Reach && FMath::Abs(L.Y) < 2.9 && FMath::Abs(L.Z) < 5.0;
+    };
+    UTerraGameSubsystem* Game = GetWorld()->GetSubsystem<UTerraGameSubsystem>();
+    for (const TWeakObjectPtr<ATerraVehicleActor>& V : GetWorld()->GetSubsystem<UTerraWorldSubsystem>()->Vehicles())
+    {
+        if (!V.IsValid()) { continue; }
+        const FVector At = V->GetActorLocation();
+        if (!bToldWasher && V->Driver() && V->Grime() > 0.6f && FVector::DistSquared2D(At, GetActorLocation()) < FMath::Square(5000.0))
+        {
+            bToldWasher = true;
+            Game->Notify(LOCTEXT("WashHint", "Lavador de pressão: para a máquina entre as duas colunas para a lavar."));
+        }
+        const bool bOn = Washed == V;
+        if (!Between(At, 4.5) || V->Grime() < (bOn ? Clean : Start))
+        {
+            if (bOn) { Washed.Reset(); if (V->Grime() < Clean) { Game->Notify(LOCTEXT("WashDone", "Máquina lavada.")); } }
+            continue;
+        }
+        if (!Washed.IsValid()) { Washed = V; }
+        V->Rinse(Rate * Dt);
+        Run = 0.4f;
+    }
+    if (ATerraCharacter* C = Game->PlayerCharacter())
+    {
+        if (!C->IsHidden() && Between(C->GetActorLocation(), 1.6) && C->Grime() > (Run > 0.f ? Clean : Start)) { C->Rinse(2.f * Rate * Dt); Run = FMath::Max(Run, 0.4f); }
+    }
+    FVector Eye = GetActorLocation();
+    if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { if (PC->PlayerCameraManager) { Eye = PC->PlayerCameraManager->GetCameraLocation(); } }
+    MoveDust(Dt, Eye);
+}
+
 void ATerraPlaceable::BuildCrusher()
 {
     if (bGhost && BaseMaterial)
@@ -100,23 +188,68 @@ void ATerraPlaceable::BuildCrusher()
     {
         for (int32 K = 0; K < TerraYardTune::LooseKinds; ++K) { AddMany(EPiece(int32(EPiece::Stone0) + K), 96, true); }
         Drawn.Init(0, TerraYardTune::LooseKinds);
-        if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Terra/Terrain/M_Dust.M_Dust"), nullptr, LOAD_NoWarn | LOAD_Quiet))
-        {
-            DustMesh = NewObject<UProceduralMeshComponent>(this);
-            DustMesh->SetupAttachment(Root);
-            DustMesh->SetUsingAbsoluteLocation(true);
-            DustMesh->SetUsingAbsoluteRotation(true);
-            DustMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            DustMesh->SetCastShadow(false);
-            DustMesh->SetMaterial(0, M);
-            DustMesh->RegisterComponent();
-            DustMesh->SetWorldTransform(FTransform::Identity);
-        }
+        AddDust();
         MakeSolid();
+
     }
     Speed = 1.f; // lays out the pans and the ribs once
     MoveCrusher(0.f);
     Speed = 0.f;
+}
+
+// ---------------------------------------------------------------- concrete pipe
+
+void ATerraPlaceable::SetPipe(int32 InSections)
+{
+    if (Type != ETerraPlaceable::Culvert) { return; }
+    if (bGhost && BaseMaterial && !GhostMaterial)
+    {
+        GhostMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+        Materials.Add(GhostMaterial);
+    }
+    if (Many.Num() == 0)
+    {
+        UInstancedStaticMeshComponent* C = AddMany(EPiece::Pipe, 0, false);
+        C->SetCastShadow(!bGhost);
+        if (!bGhost)
+        {
+            for (const TCHAR* Path : {TEXT("/Game/Terra/Props/M_Concrete.M_Concrete"), TEXT("/Game/Terra/Props/M_Rock.M_Rock")})
+            {
+                if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet)) { C->SetMaterial(0, M); break; }
+            }
+        }
+        Sections = 0;
+    }
+    if (Sections != InSections)
+    {
+        Sections = InSections;
+        TArray<FTransform> At;
+        for (int32 I = 0; I < Sections; ++I) { At.Add(FTransform(FVector(I * PipeSection * 100.f, 0.f, 0.f))); }
+        Many[0]->ClearInstances();
+        Many[0]->AddInstances(At, false);
+    }
+    if (!bGhost) { SolidPipe(); }
+}
+
+// Solid from outside; under a fill it lies below the wheels and nobody notices it.
+void ATerraPlaceable::SolidPipe()
+{
+    DropSolid();
+    UTerraWorldSubsystem* W = GetWorld()->GetSubsystem<UTerraWorldSubsystem>();
+    if (!W || !W->IsRunning()) { return; }
+    const float Half = 0.5f * Sections * PipeSection;
+    terra::Shape S;
+    S.type = terra::Shape::Capsule;
+    S.radius = PipeOuter;
+    S.halfHeight = FMath::Max(0.05f, Half - PipeOuter);
+    S.local.pos = terra::Vec3(Half, 0.f, PipeInner);
+    terra::BodyDef D;
+    D.shapes.push_back(S);
+    D.mass = 1000.f;
+    D.transform = TerraUnits::ToCore(GetActorTransform());
+    D.flags = terra::BodyKinematic;
+    D.userTag = terra::TagStatic;
+    Body = W->Sim().CreateBody(D);
 }
 
 // ---------------------------------------------------------------- solid shapes
@@ -369,8 +502,24 @@ void ATerraPlaceable::MoveDust(float Dt, const FVector& Eye)
 {
     if (!DustMesh) { return; }
     const float Dry = FMath::Clamp(1.f - FeedMix.moisture / 0.5f, 0.f, 1.f);
-    if (Run > 0.f && Speed > 0.5f)
+    const bool bWater = Type == ETerraPlaceable::Washer;
+    if (bWater && Run > 0.f)
     {
+        // Fans of fine drops from every nozzle towards the middle.
+        for (DustOwed += 260.f * Dt; DustOwed >= 1.f && Puffs.Num() < 260; DustOwed -= 1.f)
+        {
+            const float S = FMath::RandBool() ? 1.f : -1.f;
+            const V3 P(WashX[FMath::RandHelper(2)], S * WashNozzleY, FMath::Lerp(0.40f, WashTop, float(FMath::RandHelper(6)) / 5.f));
+            FTerraYardPuff Q;
+            Q.Pos = GetActorTransform().TransformPosition(FVector(P) * 100.0);
+            Q.Vel = GetActorTransform().TransformVectorNoScale(FVector(FMath::FRandRange(-260.f, 260.f), -S * FMath::FRandRange(620.f, 820.f), FMath::FRandRange(-90.f, 120.f)));
+            Q.Life = FMath::FRandRange(0.35f, 0.75f);
+            Q.Size = FMath::FRandRange(3.f, 6.f);
+            Q.Alpha = FMath::FRandRange(0.25f, 0.45f);
+            Puffs.Add(Q);
+        }
+    }
+    else if (Run > 0.f && Speed > 0.5f)    {
         for (DustOwed += 9.f * Dry * Dt; DustOwed >= 1.f && Puffs.Num() < 40; DustOwed -= 1.f)
         {
             // Two out of three rise from the jaws, the others where the gravel lands.
@@ -396,12 +545,12 @@ void ATerraPlaceable::MoveDust(float Dt, const FVector& Eye)
     Puffs.Sort([&Eye](const FTerraYardPuff& A, const FTerraYardPuff& B) { return FVector::DistSquared(A.Pos, Eye) > FVector::DistSquared(B.Pos, Eye); });
     for (FTerraYardPuff& Q : Puffs)
     {
-        Q.Vel = FMath::VInterpTo(Q.Vel, FVector(45.0, 22.0, 14.0), Dt, 1.6f);
+        Q.Vel = FMath::VInterpTo(Q.Vel, bWater ? FVector(0.0, 0.0, -260.0) : FVector(45.0, 22.0, 14.0), Dt, bWater ? 2.2f : 1.6f);
         Q.Pos += Q.Vel * Dt;
-        Q.Size += 34.f * Dt;
+        Q.Size += (bWater ? 60.f : 34.f) * Dt;
         const FVector To = (Eye - Q.Pos).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector), R = FVector::CrossProduct(FVector::UpVector, To).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector), U = FVector::CrossProduct(To, R);
-        const FColor Tint = FLinearColor(0.42f, 0.36f, 0.28f, 1.f).ToFColor(false);
-        const uint8 A = uint8(255.f * Q.Alpha * FMath::Min(Q.Age * 5.f, 1.f) * FMath::Square(1.f - Q.Age / Q.Life));
+        const FColor Tint = (bWater ? FLinearColor(0.78f, 0.84f, 0.88f, 1.f) : FLinearColor(0.42f, 0.36f, 0.28f, 1.f)).ToFColor(false);
+        const uint8 A = uint8(255.f * Q.Alpha * FMath::Min(Q.Age * (bWater ? 30.f : 5.f), 1.f) * FMath::Square(1.f - Q.Age / Q.Life));
         const int32 F = V.Num();
         for (int32 K = 0; K < 4; ++K)
         {
@@ -417,3 +566,4 @@ void ATerraPlaceable::MoveDust(float Dt, const FVector& Eye)
     }
     DustMesh->CreateMeshSection(0, V, I, N, UV, Age, None, None, C, Tn, false);
 }
+#undef LOCTEXT_NAMESPACE

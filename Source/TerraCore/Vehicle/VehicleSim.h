@@ -194,7 +194,7 @@ private:
     float PairDiff = 0.f, PairForce = 0.f, ShaftForce = 0.f;
     float LockTimer = 0.f; // s, differential locks stay in for a moment after a wheel has spun
     float TrackTarget[2] = {};
-    float Fuelling = 0.f, EngineLoad = 0.f, HydPower = 0.f, HydPressure = 0.f, ShiftTimer = 0.f;
+    float CrestTimer = 0.f, Fuelling = 0.f, EngineLoad = 0.f, HydPower = 0.f, HydPressure = 0.f, ShiftTimer = 0.f;
     float FinalTorque = 0.f, IdleTimer = 0.f;
     bool Running = true, Hold = false, LastToolAction = false;
     float Speed = 0.f, MaxSlip = 0.f;

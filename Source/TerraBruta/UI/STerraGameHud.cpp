@@ -120,9 +120,10 @@ int32 STerraGameHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const
     {
         if (Game->IsPlacing())
         {
+            const FText Hint = Game->PlacingHint();
             P.Box(FVector2f(Size.X * 0.5f - 300.f, Size.Y * 0.64f), FVector2f(600.f, 44.f), FLinearColor::White, TerraTheme::PanelBrush());
             P.Text(FVector2f(Size.X * 0.5f, Size.Y * 0.64f + 10.f),
-                LOCTEXT("Placing", "A posicionar equipamento: rode, ajuste e confirme").ToString(), TerraTheme::Body, TerraTheme::Accent, true, 0.5f);
+                (Hint.IsEmpty() ? LOCTEXT("Placing", "A posicionar equipamento: rode, ajuste e confirme") : Hint).ToString(), TerraTheme::Body, TerraTheme::Accent, true, 0.5f);
         }
         else if (Game->GradeStakes().IsValidIndex(Game->AimedStake))
         {

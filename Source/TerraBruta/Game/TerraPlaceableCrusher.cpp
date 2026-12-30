@@ -627,6 +627,83 @@ void Stone1(FTerraMesh& M, FTerraMesh&) { Lump(M, 27, 9, 0.20f, 0.f); }
 void Stone2(FTerraMesh& M, FTerraMesh&) { Lump(M, 58, 13, 0.14f, 0.f); }
 void Clod0(FTerraMesh& M, FTerraMesh&) { Lump(M, 71, 5, 0.70f, 1.f); }
 void Clod1(FTerraMesh& M, FTerraMesh&) { Lump(M, 93, 4, 0.85f, 1.f); }
+
+void WasherMesh(FTerraMesh& M, FTerraMesh& D)
+{
+    for (float S : {-1.f, 1.f})
+    {
+        const float Y = S * WashY;
+        const V3 In(0.f, -S, 0.f);
+        M.Mat = ETerraMat::Frame;
+        M.Box(V3(0.f, Y + S * 0.12f, -0.12f), V3(1.45f, 0.36f, 0.24f), 0.025f); // footing, deep enough for uneven ground
+        for (float X : {-1.05f, 1.05f})
+        {
+            M.Mat = ETerraMat::Paint;
+            M.Strut(V3(X, Y, 0.12f), V3(X, Y, 3.25f), In, 0.06f, 0.06f, 0.010f);
+            M.Strut(V3(X, Y + S * 0.05f, 1.35f), V3(X, Y + S * 0.42f, 0.12f), V3(1.f, 0.f, 0.f), 0.035f, 0.035f, 0.006f); // brace
+            M.Mat = ETerraMat::Frame;
+            M.Box(V3(X, Y, 0.135f), V3(0.13f, 0.13f, 0.012f), 0.004f);
+            for (float A : {-0.09f, 0.09f}) { for (float B : {-0.09f, 0.09f}) { D.Mat = ETerraMat::Steel; D.Cylinder(V3(X + A, Y + B, 0.145f), V3(X + A, Y + B, 0.172f), 0.014f, 6, 0.003f); } }
+            // Striped bollard in front of each post
+            const float Out = X > 0.f ? 1.75f : -1.75f;
+            for (int32 K = 0; K < 5; ++K) { M.Mat = K & 1 ? ETerraMat::Rubber : ETerraMat::Accent; M.Cylinder(V3(Out, Y, 0.2f * K - (K ? 0.f : 0.3f)), V3(Out, Y, 0.2f * (K + 1)), 0.085f, 20, 0.004f); }
+        }
+        M.Mat = ETerraMat::Paint;
+        for (float Z : {0.55f, 1.85f, 3.20f}) { M.Strut(V3(-1.05f, Y, Z), V3(1.05f, Y, Z), In, 0.045f, 0.035f, 0.008f); }
+        // Splash wall of folded sheet
+        M.Mat = ETerraMat::Frame;
+        TArray<V3> Wall;
+        constexpr int32 Cols = 41;
+        for (float Z : {0.30f, 3.10f}) { for (int32 K = 0; K < Cols; ++K) { const float Fold[4] = {0.f, 0.f, 0.035f, 0.035f}; Wall.Add(V3(-1.0f + 2.0f * float(K) / float(Cols - 1), Y + S * (0.075f + Fold[K & 3]), Z)); } }
+        M.Sheet(Wall, Cols, 0.004f);
+        // Risers with their nozzles, fed from below
+        for (float X : WashX)
+        {
+            M.Mat = ETerraMat::Steel;
+            M.Tube({V3(X, Y - S * 0.12f, 0.24f), V3(X, Y - S * 0.12f, WashTop + 0.06f)}, 0.024f, 12);
+            for (int32 K = 0; K < 6; ++K)
+            {
+                const float Z = FMath::Lerp(0.40f, WashTop, float(K) / 5.f);
+                M.Mat = ETerraMat::Chrome;
+                M.Cylinder(V3(X, Y - S * 0.13f, Z), V3(X, S * (WashNozzleY + 0.02f), Z), 0.017f, 12, 0.003f);
+                D.Mat = ETerraMat::Frame;
+                D.Cylinder(V3(X - 0.035f, Y - S * 0.12f, Z), V3(X + 0.035f, Y - S * 0.12f, Z), 0.033f, 12, 0.003f);
+            }
+        }
+        M.Mat = ETerraMat::Steel;
+        M.Tube({V3(WashX[0], Y - S * 0.12f, 0.26f), V3(WashX[1], Y - S * 0.12f, 0.26f)}, 0.028f, 12);
+    }
+    // Water tank on saddles behind the right frame, pump and hose
+    const V3 Tank(0.f, WashY + 1.25f, 0.98f);
+    M.Mat = ETerraMat::Accent;
+    {
+        FTerraMesh::FScope Lie(M, Tank, FRotator3f(0.f, -90.f, 0.f));
+        const float R = 0.62f, L = 1.05f;
+        M.Lathe({V2(-L - 0.16f, 0.f), V2(-L - 0.13f, 0.26f), V2(-L - 0.05f, 0.48f), V2(-L, R), V2(-0.36f, R), V2(-0.33f, R + 0.018f), V2(-0.27f, R + 0.018f), V2(-0.24f, R),
+            V2(0.24f, R), V2(0.27f, R + 0.018f), V2(0.33f, R + 0.018f), V2(0.36f, R), V2(L, R), V2(L + 0.05f, 0.48f), V2(L + 0.13f, 0.26f), V2(L + 0.16f, 0.f)}, 40);
+    }
+    M.Mat = ETerraMat::Frame;
+    M.Cylinder(Tank + V3(0.f, 0.f, 0.58f), Tank + V3(0.f, 0.f, 0.70f), 0.17f, 24, 0.012f); // lid
+    for (float X : {-0.72f, 0.72f})
+    {
+        M.Box(V3(X, Tank.Y, 0.24f), V3(0.06f, 0.56f, 0.20f), 0.01f);
+        for (float A : {-1.f, 1.f}) { M.Strut(V3(X, Tank.Y + A * 0.50f, 0.30f), V3(X, Tank.Y + A * 0.60f, 0.86f), V3(1.f, 0.f, 0.f), 0.05f, 0.03f, 0.006f); }
+    }
+    M.Box(V3(0.f, Tank.Y, -0.06f), V3(1.55f, 0.72f, 0.14f), 0.02f);
+    M.Box(V3(1.32f, Tank.Y, 0.12f), V3(0.18f, 0.42f, 0.04f), 0.006f);
+    Motor(M, V3(1.32f, Tank.Y + 0.05f, 0.34f), 0.16f, 0.22f, 1.f);
+    M.Hose(V3(1.32f, Tank.Y - 0.22f, 0.34f), V3(WashX[1], WashY + 0.13f, 0.30f), V3(0.10f, 0.f, -0.12f), 0.028f);
+    M.Hose(V3(1.10f, Tank.Y, 0.62f), V3(1.32f, Tank.Y + 0.02f, 0.50f), V3(0.12f, 0.f, 0.05f), 0.028f);
+}
+
+// One section of concrete pipe with its bell, the thick collar that takes the end of the one before.
+void PipeMesh(FTerraMesh& M, FTerraMesh&)
+{
+    FTerraMesh::FScope S(M, V3(0.f, 0.f, PipeInner), FRotator3f(0.f, -90.f, 0.f));
+    const float L = PipeSection, I = PipeInner, O = PipeOuter, B = O + 0.09f, E = 0.014f;
+    M.Mat = ETerraMat::Frame;
+    M.Lathe({V2(0.f, I), V2(0.f, B - E), V2(E, B), V2(0.22f, B), V2(0.30f, O), V2(L - E, O), V2(L, O - E), V2(L, I + E), V2(L - E, I), V2(0.f, I)}, 40);
+}
 }
 
 const FPiece& Piece(EPiece Id)
@@ -634,13 +711,15 @@ const FPiece& Piece(EPiece Id)
     static const FPiece All[int32(EPiece::Count)] = {
         {&BodyMesh, 0.f, false},
         {&JawMesh, 1.87f, false}, {&FlyWheelMesh, 1.87f, false}, {&PanMesh, 0.8f, false}, {&CleatMesh, 0.8f, false},
-        {&Stone0, 0.f, true}, {&Stone1, 0.f, true}, {&Stone2, 0.f, true}, {&Clod0, 0.f, true}, {&Clod1, 0.f, true}};
+        {&Stone0, 0.f, true}, {&Stone1, 0.f, true}, {&Stone2, 0.f, true}, {&Clod0, 0.f, true}, {&Clod1, 0.f, true},
+        {&PipeMesh, 0.f, false}, {&WasherMesh, 0.f, false}};
     return All[int32(Id)];
 }
 
 float RockDust(EPiece Id, const V3& P)
 {
     const auto Near = [&P](const V3& C, float R) { return FMath::Clamp(1.f - (P - C).Size() / R, 0.f, 1.f); };
+    if (Id == EPiece::Pipe || Id == EPiece::Washer) { return 0.f; }
     if (Id == EPiece::Jaw || Id == EPiece::FlyWheel) { return Id == EPiece::Jaw ? 0.35f : 0.10f; }
     if (Id == EPiece::Pan || Id == EPiece::Cleat) { return 0.30f; }
     const float Clean = P.X > -0.5f && P.X < 3.f ? 1.f - 0.75f * FMath::Clamp((FMath::Abs(P.Y) - 0.8f) * 5.f, 0.f, 1.f) : 1.f; // guards and walkway stay readable

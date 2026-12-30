@@ -3,6 +3,8 @@
   "language": "Español",
   "texts": {
     "TerraGame": {
+      "PipeStart": "Tubo: marca el primer extremo, en el fondo de uno de los lados",
+      "PipeEnd": "Tubo: marca el otro extremo. {0} m, {1} €",
       "Earned": "+{0} € ({1})",
       "NoMoney": "Dinero insuficiente: necesitas {0} €.",
       "PlaceHelp": "Colocación: clic/{0} confirma, botón derecho cancela, {1} {2} gira.",
@@ -51,9 +53,10 @@
       "Completed": "Trabajo completado: {0}",
       "ClearO": "Árboles por derribar: {0}",
       "HaulEnds": "Más cerca: a {0} m del yacimiento y a {1} m de la trituradora (máx. 25)",
-      "HaulLoose": "Falta compactar: {0} m (media {1}, mínimo 60 %)",
+      "HaulSoaked": "Tierra demasiado mojada para compactar: {0} m (deja que seque, drénala o cúbrela con grava)",
+      "HaulLoose": "Falta compactar: {0} m (media {1}, mínimo 60 %). Pasa el rodillo por los 5 m de ancho",
       "HaulNoStakes": "Coloca estacas desde el yacimiento hasta la trituradora.",
-      "HaulO": "Carretera dentro de los límites: {0}",
+      "HaulO": "Carretera lista: {0} (terminada al 95 %)",
       "HaulSteep": "Pendiente de más del 12 %: {0} m",
       "OreO": "Mineral entregado: {0} / 10 t",
       "DrainO": "Agua restante: {0} (objetivo: 15 %)",
@@ -227,6 +230,11 @@
       "Rubble": "Roca fragmentada", "DryEarth": "Tierra seca", "WetEarth": "Tierra húmeda", "PackedEarth": "Tierra compactada", "Topsoil": "Tierra vegetal", "Sand": "Arena", "Clay": "Arcilla", "Gravel": "Grava", "Mud": "Barro", "Bedrock": "Roca", "Coal": "Carbón", "Iron": "Mineral de hierro", "Copper": "Mineral de cobre", "Gold": "Mineral de oro"
     },
     "TerraWidgets": { "BackHint": "Esc / B: volver", "No": "Cancelar", "Yes": "Confirmar" },
+    "TerraPlaceables": {
+      "WashHint": "Lavadora a presión: para la máquina entre las dos columnas para lavarla.",
+      "WashDone": "Máquina lavada.",
+      "PipeChoked": "Un extremo del tubo está tapado con tierra: destápalo para que pase el agua."
+    },
     "TerraItems": {
       "Dozer.name": "Buldócer Gaterpilha G8", "Dozer.description": "Empuja, nivela y escarifica.",
       "Loader.name": "Pala cargadora JáCabe 45", "Loader.description": "Carga camiones y cintas.",
@@ -238,6 +246,7 @@
       "Conveyor.name": "Cinta transportadora", "Conveyor.description": "Recoge el material en la entrada y lo descarga en el otro extremo.",
       "Crusher.name": "Trituradora", "Crusher.description": "Convierte la roca en grava.",
       "Pump.name": "Bomba de drenaje", "Pump.description": "Aspira agua y la descarga a 25 m, en la dirección elegida.",
+      "Culvert.name": "Tubo de hormigón", "Culvert.description": "Marca los dos extremos y cúbrelo de tierra: el agua pasa por dentro. Precio por cada 2,5 m.",
       "Stake.name": "Estaca de nivelación", "Stake.description": "Define la superficie de una carretera."
     },
     "TerraGrading": {

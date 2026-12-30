@@ -121,6 +121,7 @@ TArray<V3> WideCab(FTerraVehicleModel& V, FTerraMesh& M, FTerraMesh& D, const FW
     FTerraMesh& Door = HingedDoor(V, EPart::Chassis, Hinge, 0.859f);
     const FTerraMesh::FScope Hung(Door, -Hinge);
     TArray<V3> Holds;
+    V.Roof = FBox3f(V3(C.Rear - 0.07f, -C.Half, C.Floor), V3(C.Front, C.Half, C.Top + 0.17f));
     const float Rise = C.Top - C.Waist, Xq = C.Front - 0.44f; // front edge of the door
     // Side surface: leans in above the waist, tapers towards the screen.
     auto Side = [&](float X, float Z, float S)

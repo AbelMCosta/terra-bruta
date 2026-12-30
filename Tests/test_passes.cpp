@@ -75,7 +75,8 @@ void Lay(World& w, const Case& c)
     l.volume[int(c.s.soil)] = 2.f;
     for (float x = 14.f; x < 42.f; x += 2.f) for (float y = 2.f; y < 22.f; y += 2.f) w.t->Deposit(w.At(x, y), 1.9f, l);
     w.Run(2.f);
-    if (c.site == kGraded) for (float y : {12.f, 9.5f, 14.5f}) Pass(w, kDozer, y, true);
+    // Twice over: one cut through half a metre of clay leaves lumps beside the blade, with the old engine as with the stronger one.
+    if (c.site == kGraded) for (int round = 0; round < 2; ++round) for (float y : {12.f, 9.5f, 14.5f}) Pass(w, kDozer, y, true);
 }
 
 float Lane(World& w, float y)

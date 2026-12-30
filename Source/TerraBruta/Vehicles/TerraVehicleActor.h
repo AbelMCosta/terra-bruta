@@ -63,6 +63,8 @@ public:
     void MeasureHold(float (&Cm)[4]) const; // distance between what the visible hands and feet close on and the drawn control; negative: nothing to hold
     float ScreenMs() const { return ScreenCount > 0 ? float(1000.0 * ScreenSeconds / ScreenCount) : 0.f; } // average cost of redrawing one screen
 
+    float Grime() const { return Dirt; }
+    void Rinse(float Amount) { Dirt = FMath::Max(0.05f, Dirt - Amount); Wet = 1.f; } // pressure washer
     void Stain(float Mud, float Water) { Dirt = Mud; Wet = Water; } // pictures
     bool InCabView() const { return bCabView; }
     void LookInCab(float Pitch, float Yaw) { if (!bCabView) { OnView(); } CamPitch = Pitch; CamYaw = Yaw; } // pictures and checks
@@ -77,6 +79,7 @@ public:
     void HoldDoor() { DoorHeld = 1.f; } // open for this frame; let go, it falls shut
     float Given01(int32 Give) const { return Give < GiveCount ? FMath::Abs(Hold[Give]) : 0.f; }
     const FTerraVehicleModel* Drawn() const { return Model; }
+    bool Roof(FTransform& Frame, FBox& Room) const; // closed cab in the space of Frame, cm; false: this machine has none
     void LookOutside(float Pitch, float Yaw, float Distance) { if (bCabView) { OnView(); } CamPitch = Pitch; CamYaw = Yaw; CamDistance = Distance; }
     bool IsBucketLevelling() const { return (VehicleType == ETerraVehicle::Excavator || VehicleType == ETerraVehicle::WheelLoader) && Level.on; }
 

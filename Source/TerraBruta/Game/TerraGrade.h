@@ -20,6 +20,7 @@ struct FTerraAreaTile { FVector3f Pos, Normal; };
 struct FTerraRoadCheck
 {
     float Loose = 0.f, Steep = 0.f, Uneven = 0.f, Wet = 0.f;   // m
+    float Soaked = 0.f;                                        // m of the loose part that no roller can pack: too much water in the soil
     float Compaction = 0.f;                                    // mean, 0..1
     float FromStart = 0.f, FromEnd = 0.f;                      // m between the ends of the line and the two sites
     TArray<bool> Bad;                                          // per four points of the line

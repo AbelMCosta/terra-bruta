@@ -11,6 +11,7 @@
     "Conveyor": { "name": "Tapete transportador", "description": "Recolhe o material na entrada e despeja-o na ponta.", "price": 4000 },
     "Crusher": { "name": "Britadeira", "description": "Transforma rocha em brita.", "price": 22000 },
     "Pump": { "name": "Bomba de drenagem", "description": "Aspira água e descarrega-a a 25 m, na direção escolhida.", "price": 3000 },
+    "Culvert": { "name": "Tubo de betão", "description": "Marca as duas pontas e cobre-o de terra: a água passa por dentro. Preço por cada 2,5 m.", "price": 350 },
     "Stake": { "name": "Estaca de nivelamento", "description": "Define a superfície de uma estrada.", "price": 20 }
   },
   "price_per_tonne": { "Gravel": 8, "Rubble": 3, "CoalOre": 40, "IronOre": 70, "CopperOre": 130, "GoldOre": 900 }

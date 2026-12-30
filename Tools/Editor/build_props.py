@@ -869,7 +869,53 @@ def chain():
     finish(mat)
 
 
+# ------------------------------------------------------------------ concrete pipes
+# UVs in metres; the scan is twice as wide as high. Each section has its own tone and part of the scan.
+CONCRETE = LIB + r"""
+float2 uv = float2(UVs.y, UVs.x) * float2(0.30, 0.60) + float2(PIR * 7.31, PIR * 3.17);
+float3 col = L.S(CColor, uv).rgb;
+float4 n1 = L.S(TNoise, UVs * 0.23 + PIR * 5.0);
+float4 n2 = L.S(TNoise, UVs * 1.1 + 0.37);
+col *= Tint * lerp(0.86, 1.08, PIR) * lerp(0.80, 1.12, n1.r);
+// Rain leaves dark streaks down the sides, earth clings to the lower half.
+float side = saturate(1 - abs(VN.z));
+float streak = smoothstep(0.52, 0.80, L.S(TNoise, float2(UVs.y * 1.7 + PIR, UVs.x * 0.12)).a) * side;
+col *= 1 - 0.28 * streak;
+float low = saturate((62.0 - LP.z) / 75.0);
+float d = smoothstep(0.72, 0.98, low * 0.75 + n1.g * 0.45 + (n2.a - 0.5) * 0.35) * Dirt;
+float3 soil = L.S(SColor, UVs * 0.7).rgb;
+col = lerp(col, SoilCol * L.Luma(soil) / L.Luma(L.Mean(SColor).rgb), d);
+float3 a = L.Nrm(CNormal, uv), b = L.Nrm(SNormal, UVs * 0.7);
+float2 nx = lerp(float2(-a.y, a.x) * 1.1, b.xy * 1.2, d);
+ONrm = normalize(float3(nx, 1));
+ORough = clamp(lerp(L.S(CArm, uv).g * 0.35 + 0.58, 0.95, d) - streak * 0.08, 0.3, 1);
+OAO = VCB;
+return col;
+"""
+
+
+def concrete():
+    mat = material("M_Concrete")
+    g = Graph(mat)
+    n = g.custom("M_Concrete", CONCRETE, [
+        ("UVs", g.uv()), ("LP", g.lp()), ("VN", g.vnormal()), ("PIR", g.simple("PerInstanceRandom")), ("VCB", g.vc("B")),
+        ("Tint", g.vector("Tint", (0.80, 0.78, 0.73))), ("SoilCol", g.vector("SoilColor", (0.17, 0.115, 0.07))),
+        ("Dirt", g.scalar("Dirt", 0.85)), ("TNoise", g.tex(PROPS + "/T_Noise")),
+        ("CColor", g.tex("concrete_color")), ("CNormal", g.tex("concrete_normal")), ("CArm", g.tex("concrete_arm")),
+        ("SColor", g.tex("topsoil_color")), ("SNormal", g.tex("topsoil_normal"))],
+        3, [("ONrm", 3), ("ORough", 1), ("OAO", 1)])
+    out(n, "", MP.MP_BASE_COLOR)
+    out(n, "ONrm", MP.MP_NORMAL)
+    out(n, "ORough", MP.MP_ROUGHNESS)
+    out(n, "OAO", MP.MP_AMBIENT_OCCLUSION)
+    out(g.node("Constant", r=0.4), "", MP.MP_SPECULAR)
+    finish(mat)
+
+
 def main():
+    if os.environ.get("TERRA_ONLY") == "concrete":
+        concrete()
+        return
     noise_texture()
     wind = wind_function()
     bark("M_BarkPine", False, wind)
@@ -879,6 +925,7 @@ def main():
     wood()
     rock()
     chain()
+    concrete()
     unreal.log("TERRA_ASSETS props: done")
 
 

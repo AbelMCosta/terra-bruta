@@ -111,7 +111,7 @@ void ATerraEnvironment::Apply(float Hours, float Rain)
     Fog->SetVolumetricFog(true);
 }
 
-void ATerraEnvironment::TickRain(float Dt, float Rain, const FVector& Around)
+void ATerraEnvironment::TickRain(float Dt, float Rain, const FVector& Around, TConstArrayView<FRoof> Roofs)
 {
     const int32 Wanted = Rain > 0.1f ? FMath::Clamp(int32(Rain * 350.f), 500, 7000) : 0;
     constexpr float Half = 900.f, Top = 800.f;   // cm: dense near the camera, fog does the distance
@@ -143,8 +143,14 @@ void ATerraEnvironment::TickRain(float Dt, float Rain, const FVector& Around)
         }
         T.SetLocation(Pos);
         // Thin streaks: about one and a half pixels wide at any distance, never a bar across the view.
-        const double Wide = FMath::Max(0.12, 0.0011 * FVector::Dist(Pos, Around)) * 0.01;
-        T.SetScale3D(FVector(Wide, Wide, T.GetScale3D().Z));
+        double Wide = FMath::Max(0.12, 0.0011 * FVector::Dist(Pos, Around)) * 0.01;
+        const double Long = T.GetScale3D().Z;
+        for (const FRoof& R : Roofs) // a roof stops it: nothing is drawn from there down
+        {
+            const FVector In = R.Frame.InverseTransformPositionNoScale(Pos);
+            if (In.X > R.Room.Min.X && In.X < R.Room.Max.X && In.Y > R.Room.Min.Y && In.Y < R.Room.Max.Y && In.Z < R.Room.Max.Z + 50.0 * Long) { Wide = 0.0; break; }
+        }
+        T.SetScale3D(FVector(Wide, Wide, Long));
     }
     Drops->BatchUpdateInstancesTransforms(0, DropTransforms, true, true, true);
 }

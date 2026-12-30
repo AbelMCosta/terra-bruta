@@ -10,8 +10,11 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Terrain/Culvert.h"
 #include "TerraWorldSubsystem.h"
 #include "UObject/ConstructorHelpers.h"
+
+#define LOCTEXT_NAMESPACE "TerraPlaceables"
 
 namespace TerraPlaceableTune
 {
@@ -21,6 +24,7 @@ constexpr float CrushRate = 0.35f;     // loose m3/s
 constexpr float PumpRate = 1.5f;       // m3/s
 constexpr float PumpRadius = 2.5f;     // m
 constexpr float PumpThrow = 25.f;      // m to the outlet
+constexpr int32 MostSections = 64;
 const FLinearColor Steel(0.12f, 0.13f, 0.14f);
 const FLinearColor Yellow(0.75f, 0.45f, 0.02f);
 const FLinearColor Rubber(0.015f, 0.015f, 0.015f);
@@ -110,6 +114,14 @@ void ATerraPlaceable::Build(ETerraPlaceable InType, bool bAsGhost)
         Cleats.Add(AddBox(FVector(0, 46, 55), FVector(50, 50, 12), FRotator(0, 0, 90), Steel, Cylinder));
         Cleats.Add(AddBox(FVector(0, 54, 55), FVector(44, 8, 4), FRotator(0, 0, 90), Rubber));
     }
+    else if (Type == ETerraPlaceable::Culvert)
+    {
+        SetPipe(1);
+    }
+    else if (Type == ETerraPlaceable::Washer)
+    {
+        BuildWasher();
+    }
     else
     {
         AddBox(FVector(0, 0, 60), FVector(8, 8, 120), FRotator::ZeroRotator, Yellow);
@@ -135,6 +147,7 @@ FVector ATerraPlaceable::OutputPoint() const
     if (Type == ETerraPlaceable::Conveyor) { Local = FVector(BeltLength * 100.f + 30.f, 0.f, BeltRise * 100.f); }
     else if (Type == ETerraPlaceable::Crusher) { Local = FVector(440.f, 0.f, 40.f); }
     else if (Type == ETerraPlaceable::Pump) { Local = FVector(TerraPlaceableTune::PumpThrow * 100.f, 0.f, 0.f); }
+    else if (Type == ETerraPlaceable::Culvert) { Local = FVector(Sections * TerraYard::PipeSection * 100.f, 0.f, 0.f); }
     return GetActorTransform().TransformPosition(Local);
 }
 
@@ -145,6 +158,8 @@ float ATerraPlaceable::FootprintRadius() const
     case ETerraPlaceable::Conveyor: return 1.0f;   // around the intake, so belts can be chained
     case ETerraPlaceable::Crusher: return 3.0f;
     case ETerraPlaceable::Pump: return 1.0f;
+    case ETerraPlaceable::Culvert: return 0.9f;
+    case ETerraPlaceable::Washer: return 6.0f;
     default: return 0.2f;
     }
 }
@@ -188,6 +203,7 @@ void ATerraPlaceable::Operate(float Dt)
     UTerraGameSubsystem* Game = GetWorld()->GetSubsystem<UTerraGameSubsystem>();
     if (bGhost || !World || !World->IsRunning() || !Game) { return; }
 
+    if (Type == ETerraPlaceable::Washer) { Wash(Dt); return; }
     WorkTimer += Dt;
     const bool bWork = WorkTimer >= 0.25f;
     const float Step = WorkTimer;
@@ -268,6 +284,17 @@ void ATerraPlaceable::Operate(float Dt)
             if (Removed > 0.0) { T.AddWater(TerraUnits::ToCore(OutputPoint()), 3.f, float(Removed)); }
         }
     }
+    else if (Type == ETerraPlaceable::Culvert && bWork)
+    {
+        terra::Culvert Pipe;
+        Pipe.a = TerraUnits::ToCore(IntakePoint());
+        Pipe.b = TerraUnits::ToCore(OutputPoint());
+        Pipe.diameter = 2.f * TerraYard::PipeInner;
+        const terra::CulvertFlow F = terra::RunCulvert(World->Terrain(), Pipe, Step);
+        const float Open = FMath::Min(F.openA, F.openB);
+        if (Open < 0.05f && !bChoked) { Game->Notify(LOCTEXT("PipeChoked", "Uma ponta do tubo está tapada com terra: destapa-a para a água passar."), true); }
+        bChoked = Open < (bChoked ? 0.3f : 0.05f);
+    }
     Animate(Dt);
 }
 
@@ -320,6 +347,13 @@ void ATerraPlaceable::Flush()
 
 void ATerraPlaceable::SerializeContents(FArchive& Ar)
 {
+    if (Type == ETerraPlaceable::Culvert) // holds nothing but its length
+    {
+        int32 Long = Sections;
+        Ar << Long;
+        if (Ar.IsLoading()) { SetPipe(FMath::Clamp(Long, 1, TerraPlaceableTune::MostSections)); }
+        return;
+    }
     TerraSoil::Serialize(Ar, Hopper);
     TerraSoil::Serialize(Ar, Pending);
     int32 Num = Parcels.Num();
@@ -327,3 +361,5 @@ void ATerraPlaceable::SerializeContents(FArchive& Ar)
     if (Ar.IsLoading()) { Parcels.SetNum(FMath::Clamp(Num, 0, 4096)); }
     for (FTerraParcel& P : Parcels) { TerraSoil::Serialize(Ar, P.Load); Ar << P.Dist; }
 }
+
+#undef LOCTEXT_NAMESPACE

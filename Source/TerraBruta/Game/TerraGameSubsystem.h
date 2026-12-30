@@ -102,6 +102,9 @@ public:
     void RotatePlacement(float Degrees) { PlaceYaw += Degrees; }
     void RaisePlacement(float Metres) { PlaceHeight = FMath::Clamp(PlaceHeight + Metres, -3.f, 5.f); }
     void BankPlacement(float Degrees) { PlaceBank = FMath::Clamp(PlaceBank + Degrees, -30.f, 30.f); }
+    ATerraCharacter* PlayerCharacter() const { return Character.Get(); }
+    const ATerraPlaceable* RunningWasher() const; // null while nobody is being washed
+    FText PlacingHint() const;         // what to do next, for things that take more than one click; else empty
     void ConfirmPlacement();
     void CancelPlacement();
     bool RemovePlaceableAt(const FVector& ViewOrigin, const FVector& ViewDir);
@@ -124,12 +127,15 @@ private:
     void BuildShop();
     void BuildMissions();
     friend class UTerraShots; // visual check
+    friend class UTerraRoadReport;
     FVector GroundAt(const FVector& P, float LiftMetres = 0.f) const;
     FVector PoiLocation(terra::MapPoi::Type Type, float* OutRadius = nullptr) const;
     ATerraVehicleActor* DeliverVehicle(ETerraVehicle Type);
     ATerraCharacter* SpawnCharacter(APlayerController* Player, const FVector& Location, float Yaw);
     void DestroyVehicle(ATerraVehicleActor* Vehicle);
     ATerraPlaceable* SpawnPlaceable(uint8 Type, const FTransform& T, bool bFixed);
+    void UpdatePipe(const FVector& Point);
+    void AddWasher();
     void TickSelling(float Dt);
     void TickTow();
     void TickMissions(float Dt);
@@ -179,6 +185,7 @@ private:
     FName PlacingId;
     FTransform PlaceTransform;
     float PlaceYaw = 0.f, PlaceHeight = 0.f, PlaceBank = 0.f;
+    TOptional<FVector> PipeFrom;       // first end of the pipe being laid
     bool bPlaceValid = false;
     bool bSessionStarted = false;
 

@@ -1,4 +1,4 @@
-﻿#include "Vehicles/TerraVehicleShots.h"
+#include "Vehicles/TerraVehicleShots.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -378,7 +378,9 @@ void UTerraVehicleShots::Tick(float DeltaTime)
         float Hour = 9.5f;
         FParse::Value(FCommandLine::Get(), TEXT("TerraVehHour="), Hour);
         Game->SetTimeOfDay(Hour);
-        Game->SetWeather(0.f);
+        float Wet = 0.f;
+        FParse::Value(FCommandLine::Get(), TEXT("TerraVehRain="), Wet); // mm per hour
+        Game->SetWeather(Wet);
         Camera = GetWorld()->SpawnActor<ACameraActor>();
         Camera->GetCameraComponent()->SetFieldOfView(55.f);
         Camera->GetCameraComponent()->bConstrainAspectRatio = false;

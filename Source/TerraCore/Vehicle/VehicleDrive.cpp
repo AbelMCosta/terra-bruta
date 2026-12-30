@@ -138,6 +138,12 @@ void Machine::ShearCurve(int i, float dt)
     in.normalLoad = c.N / s.share;
     in.width = s.width;
     in.length = s.length;
+    if (S.type == EVehicle::Compactor)
+    {
+        // Sunk into soaked ground, drum and tyres rest on a longer stretch and reach the firmer soil below: it crawls on instead of being trapped.
+        in.length *= 1.f + 1.5f * c.wet;
+        in.ground.moisture = std::min(in.ground.moisture, 0.55f);
+    }
     in.lugFactor = s.lug;
     in.forwardSpeed = c.vf;
     in.lateralSpeed = c.vl;
@@ -517,7 +523,7 @@ void Machine::PressSoil(float dt)
         const bool drum = S.type == EVehicle::Compactor && s.unit == 2;
         if ((c.N <= 0.f && !(drum && vibrating && touching > 0)) || (Steps + uint32_t(i)) % every != 0) continue;
         const float step = dt * float(every);
-        const float area = std::max(s.width, 0.25f) * s.length * s.share;
+        const float area = std::max(s.width, 0.25f) * s.length * s.share * (S.type == EVehicle::Compactor ? 1.f + 1.5f * c.wet : 1.f);
         if (c.N <= 0.f)
         {
             // The drum bridges a shallow rut here. The soil in it is shaken by its neighbours all the same, about half as hard.

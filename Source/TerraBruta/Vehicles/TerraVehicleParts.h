@@ -123,6 +123,8 @@ struct FTerraVehicleModel
     FVector3f Exhaust = FVector3f::ZeroVector; // zero = no engine
     FVector3f Eye = FVector3f(0.05f, 0.f, 0.72f); // from the seat (hips)
     float Orbit = 9.f;                            // m, default camera distance
+    terra::EPart RoofPart = terra::EPart::Chassis; // closed cab, in the space of this part, m: no rain falls through it
+    FBox3f Roof = FBox3f(ForceInit);              // from the floor to the top of the roof; not valid: open to the sky
 
     FTerraMesh& Add(terra::EPart Part, int32 Index = 0, float GroundZ = 0.f)
     {
@@ -175,6 +177,7 @@ struct FCockpit
     bool bGauges = true;           // instruments on a stand ahead of the driver
     bool bTablet = false;          // small upright display by the right pillar instead of the wide one
     V3 Tablet = V3(0.80f, 0.335f, 0.31f); // its middle, from the hips
+    TFunction<V2(float)> Room;     // at a height in the space of the frame: x of the windscreen and half the width between the side panes. The tablet stays inside
     float TabletRoll = 0.f;        // degrees; takes back the lean a wide view gives to things at its side
     V3 Mount = V3(0.95f, 0.405f, 0.29f); // where its arm ends, from the hips
     float FeetAt = 0.f, FeetWide = 0.125f; // heels: ahead of the hips (0: by the depth of the cab) and to each side
@@ -189,6 +192,10 @@ struct FWideCab
     // Top of the mat and inside of the front wall, for Cockpit.
     float Mat() const { return Floor + 0.106f; }
     float Reach() const { return Front - 0.05f - Hips.X; }
+    V2 Room(float Z) const // x of the raked windscreen and half the width between the side panes, both on the inside
+    {
+        return V2(Front - 0.26f * FMath::Clamp((Z - Screen) / (Top - Screen), 0.f, 1.f) - 0.010f, Half - 0.09f * FMath::Clamp((Z - Waist) / (Top - Waist), 0.f, 1.f) - 0.12f);
+    }
     float Rear = 1.52f, Front = 2.96f;      // x at the waist
     float Half = 1.06f;                     // y at the waist
     float Floor = 1.52f, Waist = 2.04f, Top = 3.28f;

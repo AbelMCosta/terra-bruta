@@ -12,6 +12,23 @@ O jogo está em desenvolvimento e o nome é provisório.
 
 ## Novidades
 
+### 30 de dezembro de 2026
+
+<table>
+<tr>
+<td width="50%"><img src="docs/apresentacao/tubos.jpg" alt="Tubo de betão por baixo de uma passagem de terra"><br><b>Tubos de betão.</b> Compram-se na loja, assentam-se no chão e tapam-se com terra. A água passa por dentro e a tua passagem deixa de ser uma barragem.</td>
+<td width="50%"><img src="docs/apresentacao/lavagem.jpg" alt="Buldózer lavado entre os painéis da lavadora"><br><b>Lavagem no estaleiro.</b> Há uma lavadora de alta pressão para tirar o barro das máquinas e de quem as conduz.</td>
+</tr>
+<tr>
+<td><img src="docs/apresentacao/cabina_buldozer.jpg" alt="Cabina do buldózer à chuva"><br><b>Cabinas arrumadas.</b> Os ecrãs do buldózer, da carregadora, do cilindro e da escavadora ficam por dentro do vidro, e a chuva já não pinga dentro da cabina.</td>
+<td><img src="docs/apresentacao/cabina_cilindro.jpg" alt="Cabina do cilindro à chuva"><br><b>Buldózer mais forte, cilindro que não fica preso.</b> O buldózer tem mais 30 % de potência. O cilindro atravessa terra encharcada sem ficar parado.</td>
+</tr>
+</table>
+
+**Pirâmides de barro: acabaram.** Uma máquina presa em barro encharcado fazia crescer montes de quase dois metros ao acelerar. O barro espremido pelas rodas agora só vai para onde há espaço, e fica lama normal à volta.
+
+**A estrada já mostra o que fazes.** A percentagem da missão sobe a cada passagem do cilindro. Antes, cada troço só contava depois de calcado de lado a lado. O jogo também avisa onde a terra está molhada demais para calcar.
+
 ### 29 de dezembro de 2026
 
 <table>

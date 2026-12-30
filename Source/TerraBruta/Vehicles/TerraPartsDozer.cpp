@@ -395,7 +395,7 @@ void BuildDozer(FTerraVehicleModel& V)
         for (const V3& Q : { V3(-0.52f, -1.315f, 0.714f), V3(-0.52f, -1.315f, 0.944f), V3(-0.62f, -1.12f, FenderZ), V3(-0.70f, -0.70f, C.Mat()) }) { V.Steps.Add({ EPart::Chassis, Q }); }
         FCockpit P;
         P.Hips = C.Hips; P.Floor = C.Mat(); P.Front = C.Reach(); P.bWheel = false; P.Lever = V3(0.10f, 0.f, 0.035f);
-        P.bGauges = false; P.bTablet = true; P.FeetAt = 0.50f; P.FeetWide = 0.082f;
+        P.bGauges = false; P.bTablet = true; P.Room = [&](float Z) { return C.Room(Z); }; P.FeetAt = 0.50f; P.FeetWide = 0.082f;
         P.Tablet = V3(0.61f, 0.485f, 0.40f); P.TabletRoll = 9.f; P.Mount = V3(0.66f, 0.56f, 0.13f); // beside the blade, on a stalk from the sill
         V.ViewBack = 0.12f; V.ViewUp = 0.10f; V.ViewWide = 20.f; V.ViewPitch = -27.f;
         const V3 Fore(0.f, 1.f, 0.f), Right(-1.f, 0.f, 0.f), Twist(0.f, 0.f, 1.f); // axes that lean a lever forward, to the right, and turn it to the right

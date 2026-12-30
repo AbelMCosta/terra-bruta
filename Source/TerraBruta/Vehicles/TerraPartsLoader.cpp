@@ -141,7 +141,7 @@ static void Rear(FTerraVehicleModel& V, FTerraMesh& M, FTerraMesh& D)
     FCockpit P;
     P.Hips = Cab.Hips; P.Floor = Cab.Mat(); P.Front = Cab.Reach();
     P.Right = { { ETerraGive::Tool0, V3(0.f, 1.f, 0.f), -14.f }, { ETerraGive::Tool1, V3(-1.f, 0.f, 0.f), -12.f }, { ETerraGive::Tool2, V3(0.f, 0.f, 1.f), 16.f } }; // turning the grip tips the trailer
-    P.bGauges = false; P.bTablet = true;
+    P.bGauges = false; P.bTablet = true; P.Room = [&](float Z) { return Cab.Room(Z); };
     P.Tablet = V3(0.60f, 0.47f, 0.40f); P.TabletRoll = 9.f; P.Mount = V3(0.65f, 0.55f, 0.13f); // beside the bucket, on a stalk from the sill
     V.ViewBack = 0.12f; V.ViewUp = 0.10f; V.ViewWide = 20.f; V.ViewPitch = -27.f;
     Cockpit(V, M, D, P);

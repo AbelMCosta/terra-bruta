@@ -152,6 +152,8 @@
       "NoMoney": "Dinheiro insuficiente: precisas de {0} €.",
       "Occupied": "Essa máquina está ocupada.",
       "OreSale": "venda de material",
+      "PipeEnd": "Tubo: marca a outra ponta. {0} m, {1} €",
+      "PipeStart": "Tubo: marca a primeira ponta, no fundo de um dos lados",
       "PlaceHelp": "Posiciona: clique/{0} confirma, botão direito cancela, {1} {2} roda.",
       "RainStart": "Começou a chover.",
       "Removed": "equipamento recolhido",
@@ -190,6 +192,8 @@
       "Conveyor.name": "Tapete transportador",
       "Crusher.description": "Transforma rocha em brita.",
       "Crusher.name": "Britadeira",
+      "Culvert.description": "Marca as duas pontas e cobre-o de terra: a água passa por dentro. Preço por cada 2,5 m.",
+      "Culvert.name": "Tubo de betão",
       "Dozer.description": "Empurra, nivela e escarifica.",
       "Dozer.name": "Buldózer Gaterpilha G8",
       "Excavator.description": "Escava valas e minério.",
@@ -348,9 +352,10 @@
       "GetBike": "Leva a mota à partida.",
       "HaulD": "Com estacas, constrói uma estrada do jazigo à britadeira: 5 m de largura, subidas até 12 % e piso calcado a 60 %. O cilindro é emprestado.",
       "HaulEnds": "Mais perto: a {0} m do jazigo e a {1} m da britadeira (máx. 25)",
-      "HaulLoose": "Falta calcar: {0} m (média {1}, mínimo 60 %)",
+      "HaulLoose": "Falta calcar: {0} m (média {1}, mínimo 60 %). Passa o rolo nos 5 m de largura toda",
       "HaulNoStakes": "Coloca estacas a começar no jazigo e a acabar na britadeira.",
-      "HaulO": "Estrada dentro dos limites: {0}",
+      "HaulO": "Estrada pronta: {0} (aos 95 % está feita)",
+      "HaulSoaked": "Terra molhada demais para calcar: {0} m (deixa secar, drena ou cobre com brita)",
       "HaulSteep": "Subida acima de 12 %: {0} m",
       "HaulT": "Estrada de transporte",
       "HaulUneven": "Piso desigual nos 5 m de largura: {0} m",
@@ -375,6 +380,11 @@
       "TrackReady": "Pista pronta! Vai de mota até à partida.",
       "TruckBack": "O camião emprestado foi devolvido.",
       "TruckLent": "Camião emprestado para a missão: está no estaleiro, segue a marca."
+    },
+    "TerraPlaceables": {
+      "PipeChoked": "Uma ponta do tubo está tapada com terra: destapa-a para a água passar.",
+      "WashDone": "Máquina lavada.",
+      "WashHint": "Lavador de pressão: para a máquina entre as duas colunas para a lavar."
     },
     "TerraSave": {
       "LoadFail": "Não há jogo guardado válido nesse espaço.",

@@ -142,6 +142,15 @@ void ATerraVehicleActor::Exit()
     if (C) { C->Possess(Who); }
 }
 
+bool ATerraVehicleActor::Roof(FTransform& Frame, FBox& Room) const
+{
+    const int32 I = Model && Model->Roof.IsValid ? PartIndex(Model->RoofPart, 0) : INDEX_NONE;
+    if (!PartMeshes.IsValidIndex(I) || !PartMeshes[I]) { return false; }
+    Frame = PartMeshes[I]->GetComponentTransform();
+    Room = FBox(FVector(Model->Roof.Min) * 100.0, FVector(Model->Roof.Max) * 100.0);
+    return true;
+}
+
 FTransform ATerraVehicleActor::SeatTransform() const
 {
     if (!Machine) { return GetActorTransform(); }
