@@ -22,13 +22,13 @@ public:
     virtual bool IsTickableWhenPaused() const override { return true; } // the title screen pauses the game
 
     UStaticMesh* Mesh(TerraYard::EPiece Id); // waits for the piece if it is not ready yet
+    UMaterialInterface* Material(int32 Slot); // the paint of the vehicles, a little dirtier; shared by all
 
 protected:
     virtual bool DoesSupportWorldType(const EWorldType::Type Type) const override { return Type == EWorldType::Game || Type == EWorldType::PIE; }
 
 private:
     struct FJob;
-    UMaterialInterface* Material(int32 Slot); // the paint of the vehicles, a little dirtier; shared by all
     UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Meshes;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Materials;
     TArray<TSharedPtr<FJob>> Jobs;

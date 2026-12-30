@@ -464,6 +464,7 @@ void UTerraGameSubsystem::UpdatePlacement(const FVector& ViewOrigin, const FVect
     PlaceTransform = FTransform(FRotator(0.f, PlaceYaw, bStake ? PlaceBank : 0.f),
                                 Point + FVector(0.f, 0.f, bStake ? PlaceHeight * 100.f : 0.f));
     Ghost->SetActorTransform(PlaceTransform);
+    Ghost->LayHose();
 
     const terra::Vec3 O = T.Origin();
     const float X = Hit.point.x - O.x, Y = Hit.point.y - O.y;
@@ -521,6 +522,7 @@ void UTerraGameSubsystem::UpdatePipe(const FVector& Point)
 
 FText UTerraGameSubsystem::PlacingHint() const
 {
+    if (Ghost && Ghost->Type == ETerraPlaceable::Pump) { return FText::Format(LOCTEXT("PumpHint", "Bomba: {0} {1} roda. A água sai na ponta da mangueira"), TerraKeys::Label(ETerraKey::RotateLeft), TerraKeys::Label(ETerraKey::RotateRight)); }
     if (!Ghost || Ghost->Type != ETerraPlaceable::Culvert) { return FText::GetEmpty(); }
     if (!PipeFrom.IsSet()) { return LOCTEXT("PipeStart", "Tubo: marca a primeira ponta, no fundo de um dos lados"); }
     const FTerraShopItem* Item = ShopItems.FindByPredicate([this](const FTerraShopItem& I) { return I.Id == PlacingId; });
@@ -545,6 +547,7 @@ void UTerraGameSubsystem::ConfirmPlacement()
     bPlaceValid = false;
     if (Type == ETerraPlaceable::Stake) { AddGradeStake(PlaceTransform); return; }   // keep placing
     if (ATerraPlaceable* P = SpawnPlaceable(static_cast<uint8>(Type), PlaceTransform, false)) { P->SetPipe(Pieces); Placeables.Add(P); }
+    if (Type == ETerraPlaceable::Pump) { Notify(FText::Format(LOCTEXT("PumpPlaced", "Bomba a trabalhar. Aponta para ela e usa {0} {1} para a rodar."), TerraKeys::Label(ETerraKey::RotateLeft), TerraKeys::Label(ETerraKey::RotateRight))); }
     if (Type != ETerraPlaceable::Conveyor) { CancelPlacement(); }
 }
 
@@ -554,6 +557,21 @@ void UTerraGameSubsystem::CancelPlacement()
     PipeFrom.Reset();
     bPlaceValid = false;
     if (Ghost) { Ghost->Destroy(); Ghost = nullptr; }
+}
+
+bool UTerraGameSubsystem::TurnPlaceableAt(const FVector& ViewOrigin, const FVector& ViewDir, float Degrees)
+{
+    if (!Running()) { return false; }
+    for (ATerraPlaceable* P : Placeables)
+    {
+        if (!P || P->bFixed || (P->Type != ETerraPlaceable::Pump && P->Type != ETerraPlaceable::Conveyor)) { continue; }
+        const FVector Middle = P->GetActorLocation() + FVector(0.0, 0.0, 80.0);
+        const double Away = FVector::DotProduct(Middle - ViewOrigin, ViewDir);
+        if (Away < 0.0 || Away > 1200.0 || FMath::PointDistToLine(Middle, ViewDir, ViewOrigin) > 150.0) { continue; }
+        P->Turn(Degrees);
+        return true;
+    }
+    return false;
 }
 
 bool UTerraGameSubsystem::RemovePlaceableAt(const FVector& ViewOrigin, const FVector& ViewDir)

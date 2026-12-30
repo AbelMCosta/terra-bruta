@@ -100,6 +100,7 @@ public:
     bool IsPlacing() const { return !PlacingId.IsNone(); }
     void UpdatePlacement(const FVector& ViewOrigin, const FVector& ViewDir);
     void RotatePlacement(float Degrees) { PlaceYaw += Degrees; }
+    bool TurnPlaceableAt(const FVector& ViewOrigin, const FVector& ViewDir, float Degrees); // a pump or belt that stands already
     void RaisePlacement(float Metres) { PlaceHeight = FMath::Clamp(PlaceHeight + Metres, -3.f, 5.f); }
     void BankPlacement(float Degrees) { PlaceBank = FMath::Clamp(PlaceBank + Degrees, -30.f, 30.f); }
     ATerraCharacter* PlayerCharacter() const { return Character.Get(); }

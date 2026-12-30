@@ -712,14 +712,14 @@ const FPiece& Piece(EPiece Id)
         {&BodyMesh, 0.f, false},
         {&JawMesh, 1.87f, false}, {&FlyWheelMesh, 1.87f, false}, {&PanMesh, 0.8f, false}, {&CleatMesh, 0.8f, false},
         {&Stone0, 0.f, true}, {&Stone1, 0.f, true}, {&Stone2, 0.f, true}, {&Clod0, 0.f, true}, {&Clod1, 0.f, true},
-        {&PipeMesh, 0.f, false}, {&WasherMesh, 0.f, false}};
+        {&PipeMesh, 0.f, false}, {&WasherMesh, 0.f, false}, {&PumpMesh, 0.f, false}, {&PumpWheelMesh, 0.9f, false}};
     return All[int32(Id)];
 }
 
 float RockDust(EPiece Id, const V3& P)
 {
     const auto Near = [&P](const V3& C, float R) { return FMath::Clamp(1.f - (P - C).Size() / R, 0.f, 1.f); };
-    if (Id == EPiece::Pipe || Id == EPiece::Washer) { return 0.f; }
+    if (Id >= EPiece::Pipe) { return 0.f; }
     if (Id == EPiece::Jaw || Id == EPiece::FlyWheel) { return Id == EPiece::Jaw ? 0.35f : 0.10f; }
     if (Id == EPiece::Pan || Id == EPiece::Cleat) { return 0.30f; }
     const float Clean = P.X > -0.5f && P.X < 3.f ? 1.f - 0.75f * FMath::Clamp((FMath::Abs(P.Y) - 0.8f) * 5.f, 0.f, 1.f) : 1.f; // guards and walkway stay readable

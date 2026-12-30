@@ -61,6 +61,8 @@ public:
     float FootprintRadius() const;             // m
     bool Accept(const terra::SoilLoad& Load);  // material arriving at the intake
     bool IsWashing() const { return Type == ETerraPlaceable::Washer && Run > 0.f; }
+    void LayHose();                            // pump: again, after it was moved
+    void Turn(float Degrees);
     void Flush();                              // drops everything held onto the ground (before removal)
     void SerializeContents(FArchive& Ar);
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -79,6 +81,8 @@ private:
     UInstancedStaticMeshComponent* AddMany(TerraYard::EPiece Id, int32 Num, bool bGrains);
     void BuildCrusher();
     void BuildWasher();
+    void BuildPump();
+    void MovePump(float Dt);
     void AddDust();
     void Wash(float Dt);
     void SolidPipe();
@@ -104,6 +108,11 @@ private:
     UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Many;   // pans, cleats, then five kinds of loose pieces
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> DustMesh;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GhostMaterial;
+    // Pump
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> HoseMesh;
+    TArray<float> HoseAt;           // m, heights it was last drawn with
+    FVector HoseEnd = FVector::ZeroVector;
+    float Afloat = -1.f, FloatUp = 0.f, HoseWait = 0.f; // m: how high the water carries it, and where it is now
     TArray<FTerraLoose> Loose;
     TArray<FTerraYardPuff> Puffs;
     TArray<int32> Drawn;            // pieces of each kind in the last frame

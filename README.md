@@ -16,6 +16,20 @@ O jogo está em desenvolvimento e o nome é provisório.
 
 <img src="docs/apresentacao/salto.jpg" alt="O salto parado e o salto a correr, passo a passo">
 
+**Todas as máquinas em todos os terrenos.** Um ensaio novo conduz as sete máquinas por seis tipos de solo, de seco a debaixo de água, em plano, em encosta e em lombas. Com ele, o cilindro e a mota deixaram de ficar presos em lama e areia molhada, e a escavadora vira mais depressa em andamento.
+
+**Concha limpa.** O resto de terra que fica na concha já não escorrega para a frente e para trás: fica colado ao fundo.
+
+**O pântano já se drena com uma vala.** A pá carregadora, o camião, o bulldozer e a escavadora deixam de ficar presos em terra molhada. A água que sobra infiltra-se pela lama, em vez de ficar em poças a alturas diferentes.
+
+**Bulldozer mais forte de frente.** A lâmina mantém a altura e leva a terra sem patinar. De ré, só alisa.
+
+**Bomba de água nova.** Um motor a diesel sobre dois flutuadores, que boia quando a água sobe. A mangueira segue o chão até ao sítio onde a água sai, e já se vê enquanto escolhes o lugar. Depois de colocada, podes rodá-la.
+
+![A bomba de água nova](docs/apresentacao/bomba.jpg)
+
+**Água com som de água.** O ribeiro, as cheias e o andar dentro de água deixaram de soar a bolhas: agora ouve-se o marulho largo de água a correr, à volta de quem joga.
+
 **Volantes, pedais e joysticks.** O jogo aceita volantes e joysticks de qualquer marca que o Windows reconheça. Os da Logitech começam já com direção, acelerador e travão; nos outros, escolhes a linha e moves o comando. Fica em Pausa, "Volante e joysticks", com força no volante e marcha-atrás na caixa de velocidades. Ainda só foi ensaiado com aparelhos simulados: se tiveres um, diz como correu.
 
 ![A página do volante e dos joysticks](docs/apresentacao/volante.jpg)

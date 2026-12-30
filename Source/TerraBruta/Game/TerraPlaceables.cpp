@@ -71,6 +71,7 @@ void ATerraPlaceable::Build(ETerraPlaceable InType, bool bAsGhost)
     for (UStaticMeshComponent* C : Meshes) { if (C) { C->DestroyComponent(); } }
     for (UInstancedStaticMeshComponent* C : Many) { if (C) { C->DestroyComponent(); } }
     if (DustMesh) { DustMesh->DestroyComponent(); DustMesh = nullptr; }
+    if (HoseMesh) { HoseMesh->DestroyComponent(); HoseMesh = nullptr; }
     Meshes.Reset(); Cleats.Reset(); Lumps.Reset(); Materials.Reset(); Many.Reset(); Loose.Reset(); Puffs.Reset();
     GhostMaterial = nullptr;
     DropSolid();
@@ -108,11 +109,7 @@ void ATerraPlaceable::Build(ETerraPlaceable InType, bool bAsGhost)
     }
     else if (Type == ETerraPlaceable::Pump)
     {
-        AddBox(FVector(0, 0, 45), FVector(120, 80, 60), FRotator::ZeroRotator, Yellow);
-        AddBox(FVector(0, 0, 10), FVector(140, 100, 14), FRotator::ZeroRotator, Steel);
-        AddBox(FVector(140, 0, 45), FVector(22, 22, 200), FRotator(90, 0, 0), Rubber, Cylinder); // outlet hose
-        Cleats.Add(AddBox(FVector(0, 46, 55), FVector(50, 50, 12), FRotator(0, 0, 90), Steel, Cylinder));
-        Cleats.Add(AddBox(FVector(0, 54, 55), FVector(44, 8, 4), FRotator(0, 0, 90), Rubber));
+        BuildPump();
     }
     else if (Type == ETerraPlaceable::Culvert)
     {
@@ -157,7 +154,7 @@ float ATerraPlaceable::FootprintRadius() const
     {
     case ETerraPlaceable::Conveyor: return 1.0f;   // around the intake, so belts can be chained
     case ETerraPlaceable::Crusher: return 3.0f;
-    case ETerraPlaceable::Pump: return 1.0f;
+    case ETerraPlaceable::Pump: return 1.3f;
     case ETerraPlaceable::Culvert: return 0.9f;
     case ETerraPlaceable::Washer: return 6.0f;
     default: return 0.2f;
@@ -278,10 +275,12 @@ void ATerraPlaceable::Operate(float Dt)
         const double Before = Water();
         if (Before > 0.001)
         {
-            T.AddWater(In, PumpRadius, -FMath::Min(PumpRate * Step, float(Before)));
+            // In shallow water it draws air and gives less, or it would stand in a dry funnel.
+            const float Draws = FMath::Clamp(float(Before) / (UE_PI * PumpRadius * PumpRadius * 0.12f), 0.15f, 1.f);
+            T.AddWater(In, PumpRadius, -FMath::Min(PumpRate * Draws * Step, float(Before)));
             // Only what really left the intake reappears at the outlet.
             const double Removed = Before - Water();
-            if (Removed > 0.0) { T.AddWater(TerraUnits::ToCore(OutputPoint()), 3.f, float(Removed)); }
+            if (Removed > 0.0) { T.AddWater(TerraUnits::ToCore(OutputPoint()), 3.f, float(Removed)); Run = 0.6f; }
         }
     }
     else if (Type == ETerraPlaceable::Culvert && bWork)
@@ -302,6 +301,7 @@ void ATerraPlaceable::Animate(float Dt)
 {
     using namespace TerraPlaceableTune;
     if (Type == ETerraPlaceable::Crusher) { MoveCrusher(Dt); return; }
+    if (Type == ETerraPlaceable::Pump) { MovePump(Dt); return; }
     BeltPhase += Dt;
     if (Type == ETerraPlaceable::Conveyor)
     {
@@ -324,11 +324,6 @@ void ATerraPlaceable::Animate(float Dt)
                 Lumps[I]->SetRelativeScale3D(FVector(Size, Size, Size * 0.6f));
             }
         }
-    }
-    else if (Cleats.Num() > 1 && Type == ETerraPlaceable::Pump)
-    {
-        const FQuat Spin = FQuat(FVector::RightVector, Dt * 9.f);
-        Cleats[1]->AddRelativeRotation(Spin);
     }
 }
 

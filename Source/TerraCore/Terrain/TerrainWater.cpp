@@ -376,6 +376,43 @@ void Terrain::SoakBanks(int i, const float* cap)
     }
 }
 
+// Soft mud holds no water back: a puddle behind a low rim of it seeps through to where the ground or the water is lower.
+// Without this a drained bog kept pools at many levels side by side until something drove through their rims.
+void Terrain::SeepMud(int i, float seconds)
+{
+    constexpr int kThrough = 14;       // cells that it finds its way through
+    constexpr float kHead = 0.025f;    // m of difference that stays
+    constexpr float kRate = 0.12f;     // m/s at a slope of 1
+    const int mud = static_cast<int>(ESoil::Mud), x = i % g.nx, y = i / g.nx;
+    if (SurfaceSoil(g.col[i]) != mud) return;
+    const float level = g.h[i] + g.water[i];
+    int to = -1;
+    float steep = 0.f;
+    static constexpr int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
+    for (int k = 0; k < 4; ++k)
+    {
+        bool rim = false; // with open water between them it runs by itself
+        for (int d = 1; d <= kThrough; ++d)
+        {
+            const int xx = x + dx[k] * d, yy = y + dy[k] * d;
+            if (xx < 0 || yy < 0 || xx >= g.nx || yy >= g.ny) break;
+            const int j = yy * g.nx + xx;
+            if (SurfaceSoil(g.col[j]) != mud) break;
+            rim = rim || g.h[j] > level - 0.002f;
+            const float drop = level - g.h[j] - g.water[j];
+            if (rim && drop > kHead && drop / float(d) > steep) { steep = drop / float(d); to = j; }
+        }
+    }
+    if (to < 0) return;
+    const float drop = level - g.h[to] - g.water[to];
+    const float go = std::min(std::min(g.water[i], 0.25f * drop), kRate * seconds * steep / g.cell);
+    if (go < 1e-5f) return;
+    g.water[i] -= go;
+    g.water[to] += go;
+    WakeWater(BlockOf(i));
+    WakeWater(BlockOf(to));
+}
+
 void Terrain::StepHydrology()
 {
     const SoilTable& t = Soils();
@@ -499,6 +536,9 @@ void Terrain::StepHydrology()
         if (most > kSoaking)
             for (int y = Y0; y < Y1; ++y)
                 for (int i = y * g.nx + X0, e = y * g.nx + X1; i < e; ++i) if (g.water[i] > kSoaking) SoakBanks(i, cap);
+        if (most > 0.004f)
+            for (int y = Y0; y < Y1; ++y)
+                for (int i = y * g.nx + X0, e = y * g.nx + X1; i < e; ++i) if (g.water[i] > 0.002f) SeepMud(i, std::min(el, 20.f));
         if (most > 1.5f * kFilm && (add > 0.f)) WakeWater(b);
         bl.settled = most <= 0.f && filmed <= 0.0 && drift < 1e-4f * el * float((X1 - X0) * (Y1 - Y0)) * 0.01f;
         bl.moistDrift += drift / float((X1 - X0) * (Y1 - Y0));

@@ -192,7 +192,7 @@ void Machine::Spill(float dt)
     LastJv = curl;
     Shake = Clamp(Shake * (1.f - 0.02f * dt) + 0.35f * jerk, 0.f, 1.f);
     if (over <= 0.f) { if (over < -0.2f * S.tool.capacity) Shake = std::max(0.f, Shake - dt * 0.3f); return; }
-    const float stuck = std::min(have, soil.stick * S.tool.capacity * (1.f - 0.7f * Shake));
+    const float stuck = have < 0.015f * S.tool.capacity ? 0.f : std::min(have, soil.stick * S.tool.capacity * (1.f - 0.7f * Shake));
     const float loose = std::min(over, have - stuck);
     if (loose <= 1e-5f) return;
     const float width = S.tool.width, depth = std::sqrt(loose / width);
@@ -205,15 +205,29 @@ LoadProfile Machine::Profile() const
     LoadProfile r;
     Section s;
     const float have = St.load.Total();
-    if (have <= 0.002f || !Shell(s)) return r;
     const bool bed = S.bed[3] > S.bed[0];
+    if (have <= (bed ? 0.002f : 0.004f * S.tool.capacity) || !Shell(s)) return r;
     r.part = bed ? EPart::Bed : EPart::Bucket;
     r.width = s.width;
-    const P2 up = ShellUp();
+    P2 up = ShellUp();
+    float slope = St.slope;
+    if (const float loose = Smooth01((have / S.tool.capacity - 0.05f) / 0.10f); !bed && loose < 1.f)
+    {
+        // A remnant sticks to the bottom of the bucket and turns with it. Levelled like a full load it slid to and fro with every tilt.
+        const P2 lip = s.p[0], back = s.p[s.n - 1];
+        const float dx = back.x - lip.x, dz = back.z - lip.z, len = std::max(0.01f, std::sqrt(dx * dx + dz * dz));
+        P2 mouth{-dz / len, dx / len}, mid;
+        for (int i = 0; i < s.n; ++i) { mid.x += s.p[i].x / s.n; mid.z += s.p[i].z / s.n; }
+        if (mouth.x * (mid.x - lip.x) + mouth.z * (mid.z - lip.z) > 0.f) mouth = {-mouth.x, -mouth.z};
+        const float from = std::atan2(mouth.x, mouth.z), turn = std::remainder(std::atan2(up.x, up.z) - from, 2.f * kPi);
+        const float at = from + loose * turn;
+        up = {std::sin(at), std::cos(at)};
+        slope *= loose;
+    }
     r.up = {up.x, 0.f, up.z};
     const LoadSoil soil = DescribeLoad(St.load);
     // A thin crust when only sticking soil is left in a dumped bucket.
-    Outline o = FillRegion(s, up, soil.hold, St.slope, have / s.width);
+    Outline o = FillRegion(s, up, soil.hold, slope, have / s.width);
     if (o.n < 3) o = FillRegion(s, {-0.2f, 1.f}, soil.hold, 0.f, have / s.width);
     for (int i = 0; i < o.n && i < 40; ++i) { r.x[i] = o.p[i].x; r.z[i] = o.p[i].z; ++r.count; }
     return r;
@@ -268,6 +282,14 @@ void Machine::Cut(Edge& e, int body, const EdgePose& pose, float room, float dt)
     st.currB = b;
     st.facing = m.rot.Rotate(pose.facing);
     st.faceHeight = S.tool.faceHeight;
+    // Drawn backwards a blade has no cutting angle: its curved back rides on the ground and only smooths what is loose on top.
+    float ridden = 0.f; // m of ground under the edge that it does not cut
+    if (S.type == EVehicle::Dozer && Dot(mid - (e.a + e.b) * 0.5f, Vec3(st.facing.x, st.facing.y, 0.f)) < -1e-5f)
+    {
+        constexpr float kSmooths = 0.03f;
+        ridden = std::max(0.f, -clear(mid) - kSmooths);
+        st.prevA.z += ridden; st.prevB.z += ridden; st.currA.z += ridden; st.currB.z += ridden;
+    }
     // Zero means a blade, which only pushes. A bucket stays a bucket when it is full.
     st.capacity = S.type == EVehicle::Dozer ? 0.f : std::max(room, 1e-5f);
     const float before = room > 0.f ? St.load.Total() : 0.f;
@@ -284,7 +306,7 @@ void Machine::Cut(Edge& e, int body, const EdgePose& pose, float room, float dt)
     const Vec3 v = (mid - (e.a + e.b) * 0.5f) / dt;
     e.a = a;
     e.b = b;
-    e.inSoil = e.soil.cutDepth > 0.004f || e.soil.surcharge > 0.02f || e.soil.blockedByRock;
+    e.inSoil = e.soil.cutDepth > 0.004f || ridden > 0.f || e.soil.surcharge > 0.02f || e.soil.blockedByRock;
     if (!e.inSoil) { e.strain = e.draft = e.up = e.sunk = 0.f; return; }
 
     // Draft works against the horizontal motion of the edge.
@@ -311,7 +333,12 @@ void Machine::Cut(Edge& e, int body, const EdgePose& pose, float room, float dt)
         const float cosd = std::cos(0.66f * h.frictionAngle);
         most += Clamp(e.soil.cutDepth / 0.1f, 0.f, 1.f) * (heap * cosd * cosd * std::tan(0.66f * h.frictionAngle) + h.cohesion * width * q);
     }
-    if (flipped) most *= 0.4f; // back-dragging: no cutting angle
+    if (S.type == EVehicle::Dozer && !flipped) most *= 0.75f; // easier than the real soil: at full resistance pushing felt weak to play
+    if (flipped)
+    {
+        // The back rubs on the ground that carries it, and ploughs the more the deeper it is pressed in.
+        most = S.type == EVehicle::Dozer ? most + 0.45f * e.up + width * ridden * 0.5f * EvaluateSoil(e.soil.soil, e.soil.moisture, comp).Bearing(ridden) : 0.4f * most;
+    }
     e.draft += (Clamp(most, 0.f, 2.0e6f) - e.draft) * 0.25f; // the terrain is a grid: smooth its steps
 
     // Soil resists like a spring that yields at the draft force: the machine really stops when it
@@ -327,9 +354,10 @@ void Machine::Cut(Edge& e, int body, const EdgePose& pose, float room, float dt)
     if (flipped) e.strain = -e.strain; // remembers which way the soil was loaded
 
     // Pressing the edge into the ground: bearing resistance, far less while it is slicing forward.
-    const float d = e.soil.cutDepth, crush = GetSoilModel().material[static_cast<int>(ESoil::Bedrock)].crushStrength;
+    const float d = e.soil.cutDepth + ridden, crush = GetSoilModel().material[static_cast<int>(ESoil::Bedrock)].crushStrength;
     float bearing = width * (0.05f + 0.25f * d) * EvaluateSoil(e.soil.soil, e.soil.moisture, comp).Bearing(d);
-    bearing /= 1.f + 3.f * std::fabs(along);
+    if (ridden > 0.f) bearing += width * std::min(0.6f, 2.f * d) * EvaluateSoil(e.soil.soil, e.soil.moisture, comp).Bearing(d); // on its wide back
+    else bearing /= 1.f + 3.f * std::fabs(along);
     if (S.type == EVehicle::Dozer)
     {
         // Nose down, the wide face of the blade lies on the soil and carries: only the edge can sink in like a knife.
@@ -388,6 +416,26 @@ void Machine::Dozer(float dt)
     }
     // Over a crest he carries the blade level with the tracks, however long the lever is held down.
     if (!In.autoGrade && CrestTimer > 0.f && Blade.soil.cutDepth < 0.02f && St.joint[0] < 0.05f) lift = std::max(lift, St.joint[0] < 0.f ? 0.16f : 0.f);
+    // The lever at rest: when the load brings the machine to a stand or the tracks begin to spin, he lets the blade up
+    // until it moves again, at most nearly level with the tracks: there it pushes its heap with hardly any digging. With the lever held down it digs in for as long as he wants.
+    const bool level = m.rot.Rotate({1.f, 0.f, 0.f}).z > -0.21f && !TailUp(); // head down in a pit, lifting would turn it over its blade
+    if (level && !In.autoGrade && std::fabs(In.hydraulic[0]) < 0.05f && In.throttle > 0.3f && (mid.z < T.HeightAt(m.pos.x, m.pos.y) + (std::fabs(Speed) < 0.2f ? 0.15f : -0.04f) || Blade.soil.cutDepth > 0.25f) && !Blade.soil.blockedByRock &&
+        Blade.draft > 0.15f * B[0].mass * kGravity && (MaxSlip > 0.3f || std::fabs(Speed) < 0.45f)) lift = std::max(lift, 0.08f + 0.5f * Clamp(Blade.soil.cutDepth - 0.25f, 0.f, 0.4f));
+    // Lever at rest in the soil: the blade keeps its height instead of nodding with the machine, which would climb over its own heap.
+    const Vec3 nose = m.rot.Rotate({1.f, 0.f, 0.f});
+    const bool hold = !In.autoGrade && std::fabs(In.hydraulic[0]) < 0.05f && In.throttle > 0.3f && CrestTimer <= 0.f && std::fabs(nose.z) < 0.35f && (Blade.soil.cutDepth > 0.01f || Blade.soil.surcharge > 0.10f);
+    if (hold)
+    {
+        if (!Holding) HoldSlope = nose.z;
+        // Follows the lie of the land, not every bump; but at the foot of a hill, before the cut gets deep, it goes up with the machine.
+        HoldSlope += (nose.z - HoldSlope) * std::min(1.f, dt * (0.2f + (nose.z > HoldSlope ? 4.f : 0.f) * Smooth01((Blade.soil.cutDepth - 0.12f) / 0.15f)));
+        const Vec3 v = VelAt(0, mid);
+        const float flat = std::max(0.1f, std::sqrt(nose.x * nose.x + nose.y * nose.y)), way = (v.x * nose.x + v.y * nose.y) / flat;
+        // Running down into a hollow it must not go on straight down into the far side: in a cut it only gives way upwards.
+        const float down = Blade.soil.cutDepth > 0.15f || nose.z < -0.12f ? 0.f : -1.5f * t.rate[0];
+        lift += Clamp((HoldSlope / flat * way - v.z) / arm, down, 1.5f * t.rate[0]);
+    }
+    Holding = hold;
     lift *= lift > 0.f ? std::max(0.15f, Clamp(1.f - 0.35f * Blade.draft / t.torque[0], 0.f, 1.f)) : Stall(Blade.up, t.downForce);
     if (Blade.soil.blockedByRock && Blade.soil.cutDepth > 0.03f && lift <= 0.f) lift = 0.05f; // rides up on rock
     const float share = In.autoGrade ? (Running ? 1.f : 0.f) : flow;

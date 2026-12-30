@@ -1,4 +1,4 @@
-﻿#include "Audio/TerraSoundMix.h"
+#include "Audio/TerraSoundMix.h"
 
 namespace TerraSound
 {
@@ -73,14 +73,37 @@ void FMix::Beds(float* Out, int32 Frames)
         const float Was = B.P[FBed::Gain];
         for (int32 P = 0; P < FBed::Count; ++P) { B.P[P] += (Goal[V][P].load(std::memory_order_relaxed) - B.P[P]) * 0.022f; } // about 60 ms
         const float Now = B.P[FBed::Gain];
-        if (Want <= 0.f && Now < 2.e-5f) { B.P[FBed::Gain] = 0.f; B.bAwake = false; B.Out = 0.f; continue; }
+        if (Want <= 0.f && Now < 2.e-5f) { B.P[FBed::Gain] = 0.f; B.bAwake = false; B.OutL = B.OutR = 0.f; continue; }
 
         const float LowA = Pole(B.P[FBed::RumbleHz]), LowScale = 0.33f / NoiseRms * FMath::Sqrt(4.f / LowA), CutA = Pole(B.P[FBed::Cut]);
         B.Body.Tune(B.P[FBed::BandHz] * (0.75f + 0.5f * B.Mod), B.P[FBed::BandDamp]);
         const float BodyScale = BandScale(B.P[FBed::BandHz], B.Body.K);
-        const float GrainOdds = B.P[FBed::GritRate] * Dt, DropOdds = B.P[FBed::BubbleRate] * Dt;
+        const float GrainOdds = B.P[FBed::GritRate] * Dt;
         const float ModStep = B.P[FBed::RoughHz] * Dt, ModA = FMath::Min(1.f, 3.f * B.P[FBed::RoughHz] * Dt);
-        const float Rumble = B.P[FBed::Rumble] * LowScale, Band = B.P[FBed::Band] * BodyScale, Grit = B.P[FBed::Grit], Bubble = B.P[FBed::Bubble], Rough = B.P[FBed::Rough];
+        const float Rumble = B.P[FBed::Rumble] * LowScale, Band = B.P[FBed::Band] * BodyScale, Grit = B.P[FBed::Grit], Babble = B.P[FBed::Babble], Rough = B.P[FBed::Rough];
+        float Swell[Bands], Sink[Bands], Level[Bands];
+        if (Babble > 0.001f)
+        {
+            static constexpr float Octave[Bands] = { -1.7f, -0.7f, 0.2f, 1.1f, 2.0f, 2.9f }, Share[Bands] = { 0.24f, 0.40f, 0.45f, 0.34f, 0.19f, 0.09f }, Damp[Bands] = { 0.45f, 0.5f, 0.6f, 0.8f, 1.f, 1.2f };
+            for (int32 K = 0; K < Bands; ++K)
+            {
+                const float Pace = B.P[FBed::BabbleRate] * FMath::Exp2(0.4f * Octave[K]), Hz = B.P[FBed::BabbleHz] * FMath::Exp2(Octave[K]); // small water is quicker
+                Swell[K] = FMath::Min(1.f, 9.f * Pace * Dt);
+                Sink[K] = FMath::Min(1.f, 3.f * Pace * Dt);
+                Level[K] = Share[K] * BandScale(Hz, Damp[K]);
+                for (FBabble* Ear : { &B.Babble[0][K], &B.Babble[1][K] })
+                {
+                    if (Noise.Unit() < Pace * Frames * Dt)
+                    {
+                        const float U = Noise.Unit();
+                        Ear->Goal = 0.22f + 1.1f * U * U;
+                        Ear->PitchGoal = FMath::Exp2(0.45f * Noise.Next());
+                    }
+                    Ear->Pitch += (Ear->PitchGoal - Ear->Pitch) * FMath::Min(1.f, 4.f * Pace * Frames * Dt);
+                    Ear->F.Tune(Hz * Ear->Pitch, Damp[K]);
+                }
+            }
+        }
         float L, R;
         Place(B.P[FBed::Pan], L, R);
         for (int32 I = 0; I < Frames; ++I)
@@ -107,40 +130,31 @@ void FMix::Beds(float* Out, int32 Frames)
                 for (int32 K = 0; K < 6; ++K) { G += B.Grain[K].Band(Kick[K] * B.GrainScale[K]); }
                 X += Grit * G * (1.f - 0.5f * Rough * B.Mod);
             }
-            if (Bubble > 0.001f)
+            float XL = X, XR = X;
+            if (Babble > 0.001f)
             {
-                if (Noise.Unit() < DropOdds)
+                float Side[2] = {};
+                for (int32 C = 0; C < 2; ++C)
                 {
-                    FBubble& D = B.Drop[B.NextDrop = (B.NextDrop + 1) % 5];
-                    if (D.Env < 0.02f) // one that still sounds is left alone
+                    const float White = Noise.Next();
+                    float W = 0.f;
+                    for (int32 K = 0; K < Bands; ++K)
                     {
-                        const float Size = Noise.Unit();
-                        D.Env = 0.25f + 0.75f * Size * Size;
-                        D.Step = B.P[FBed::BubbleHz] * FMath::Exp2(1.6f * (0.5f - Size)) * Dt;
-                        D.Fall = (55.f + 110.f * (1.f - Size)) * Dt;
-                        D.Rise = 1.f + (6.f + 14.f * Noise.Unit()) * Dt;
-                        D.Phase = 0.f;
-                        D.In = 0.f;
+                        FBabble& Q = B.Babble[C][K];
+                        Q.Env += (Q.Goal - Q.Env) * (Q.Goal > Q.Env ? Swell[K] : Sink[K]);
+                        W += Q.F.Band(White) * Q.Env * Level[K];
                     }
+                    Side[C] = Babble * W;
                 }
-                float W = 0.f;
-                for (FBubble& D : B.Drop)
-                {
-                    if (D.Env < 1.e-4f) { continue; }
-                    D.In += (1.f - D.In) * 0.02f;
-                    D.Phase += D.Step;
-                    if (D.Phase >= 1.f) { D.Phase -= 1.f; }
-                    D.Step *= D.Rise;
-                    D.Env -= D.Env * D.Fall;
-                    W += D.In * D.Env * FMath::Sin(2.f * UE_PI * D.Phase);
-                }
-                X += Bubble * W;
+                XL += 0.96f * Side[0] + 0.28f * Side[1]; // wide, but from somewhere
+                XR += 0.96f * Side[1] + 0.28f * Side[0];
             }
-            B.Out += (X - B.Out) * CutA;
+            B.OutL += (XL - B.OutL) * CutA;
+            B.OutR += (XR - B.OutR) * CutA;
             const float T = float(I + 1) / float(Frames);
-            const float Y = B.Out * FMath::Lerp(Was, Now, T) * BusNow[int32(BusOf[V])];
-            Out[2 * I] += Y * FMath::Lerp(B.L, L, T);
-            Out[2 * I + 1] += Y * FMath::Lerp(B.R, R, T);
+            const float Y = FMath::Lerp(Was, Now, T) * BusNow[int32(BusOf[V])];
+            Out[2 * I] += B.OutL * Y * FMath::Lerp(B.L, L, T);
+            Out[2 * I + 1] += B.OutR * Y * FMath::Lerp(B.R, R, T);
         }
         B.L = L;
         B.R = R;

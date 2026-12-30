@@ -3,6 +3,8 @@
   "language": "English",
   "texts": {
     "TerraGame": {
+      "PumpHint": "Pump: {0} {1} turns it. The water comes out at the end of the hose",
+      "PumpPlaced": "Pump running. Look at it and use {0} {1} to turn it.",
       "PipeStart": "Pipe: mark the first end, on the bottom at one side",
       "PipeEnd": "Pipe: mark the other end. {0} m, {1} €",
       "Earned": "+{0} € ({1})",

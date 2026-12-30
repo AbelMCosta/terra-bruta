@@ -3,6 +3,8 @@
   "language": "Español",
   "texts": {
     "TerraGame": {
+      "PumpHint": "Bomba: {0} {1} gira. El agua sale por el extremo de la manguera",
+      "PumpPlaced": "Bomba en marcha. Apunta a ella y usa {0} {1} para girarla.",
       "PipeStart": "Tubo: marca el primer extremo, en el fondo de uno de los lados",
       "PipeEnd": "Tubo: marca el otro extremo. {0} m, {1} €",
       "Earned": "+{0} € ({1})",

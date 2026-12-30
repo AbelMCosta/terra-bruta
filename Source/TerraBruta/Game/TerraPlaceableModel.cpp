@@ -502,8 +502,22 @@ void ATerraPlaceable::MoveDust(float Dt, const FVector& Eye)
 {
     if (!DustMesh) { return; }
     const float Dry = FMath::Clamp(1.f - FeedMix.moisture / 0.5f, 0.f, 1.f);
-    const bool bWater = Type == ETerraPlaceable::Washer;
-    if (bWater && Run > 0.f)
+    const bool bPump = Type == ETerraPlaceable::Pump, bWater = bPump || Type == ETerraPlaceable::Washer;
+    if (bPump)
+    {
+        // The jet at the end of the hose.
+        for (DustOwed += Speed > 0.4f ? 170.f * Speed * Dt : 0.f; DustOwed >= 1.f && Puffs.Num() < 170; DustOwed -= 1.f)
+        {
+            FTerraYardPuff Q;
+            Q.Pos = HoseEnd + FMath::VRand() * 5.0 + GetActorForwardVector() * FMath::FRandRange(0.f, 12.f);
+            Q.Vel = GetActorForwardVector() * FMath::FRandRange(330.f, 430.f) + FVector(0.0, 0.0, 40.0) + FMath::VRand() * 28.0;
+            Q.Life = FMath::FRandRange(0.35f, 0.65f);
+            Q.Size = FMath::FRandRange(5.f, 9.f);
+            Q.Alpha = FMath::FRandRange(0.35f, 0.6f);
+            Puffs.Add(Q);
+        }
+    }
+    else if (bWater && Run > 0.f)
     {
         // Fans of fine drops from every nozzle towards the middle.
         for (DustOwed += 260.f * Dt; DustOwed >= 1.f && Puffs.Num() < 260; DustOwed -= 1.f)

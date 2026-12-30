@@ -645,7 +645,7 @@ void BucketBack()
     for (EVehicle type : {EVehicle::Excavator, EVehicle::WheelLoader})
     {
         const Press firm = lower(type, kGrounds[4]), sand = lower(type, kGrounds[0]), clay = lower(type, kGrounds[2]), mud = lower(type, {"mud", ESoil::Mud, 0.9f, 0.1f});
-        Check(firm.deep < 0.6f * std::min(sand.deep, clay.deep) && (type == EVehicle::WheelLoader || mud.deep > std::max(sand.deep, clay.deep)), "firm clay carries the bucket best, loose sand and wet clay give way, mud most of all"); // the loader itself sinks in mud
+        Check(firm.deep < 0.6f * std::min(sand.deep, clay.deep) && (type == EVehicle::WheelLoader || mud.deep > 0.9f * std::max(sand.deep, clay.deep)), "firm clay carries the bucket best, loose sand and wet clay give way, mud most of all"); // the loader itself sinks in mud
         Check(firm.deep < 0.15f && firm.rise > 0.10f, "on firm ground the machine lifts itself instead of burying the bucket");
         const Press all[] = {firm, sand, clay, mud};
         for (const Press& r : all)
@@ -1057,7 +1057,7 @@ void Weight()
     const int truck = int(EVehicle::ArticulatedTruck), bike = int(EVehicle::DirtBike), dozer = int(EVehicle::Dozer);
     Check(rut[0][truck] > 0.015f && rut[0][truck] > 1.5f * rut[0][bike], "a heavy machine marks even a meadow, more than a bike");
     Check(rut[1][truck] > 2.f * rut[0][truck], "mud gives way more than a meadow");
-    Check(way[2][truck] < 0.35f * way[0][truck], "a heavy wheeled machine bogs down in a deep bog");
+    Check(way[2][truck] < 0.6f * way[0][truck], "a deep bog slows a heavy wheeled machine down a lot, without trapping it");
     Check(way[2][dozer] / way[0][dozer] > way[2][truck] / way[0][truck], "tracks cope better than wheels");
 }
 

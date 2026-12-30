@@ -181,7 +181,7 @@ void Run(Push& r, float seconds, int threads, float frame)
         const Vec3 ahead1 = lip.ToWorld({0.6f, 0.f, 0.f});
         const float digs = t.HeightAt(ahead1.x, ahead1.y) - lip.pos.z;
         r.digMean += digs;
-        if (std::getenv("BLADE_POSE") && f % 20 == 0 && f > 220 && f < 900)
+        if (std::getenv("BLADE_POSE") && f % 20 == 0 && f > 220)
         {
             const Vec3 fw = v->ModelTransform().rot.Rotate({1.f, 0.f, 0.f});
             std::printf("POSE %d v %.2f gear %d rpm %.0f pitch %.0f body z %.2f edge %.2f kN %.0f slip %.2f | ground+heap at", f, tel.speed, tel.gear, tel.rpm, std::asin(fw.z) * 57.3f, at.z - ground, low - 0.32f, tel.bladeForce * 0.001f, tel.slip);

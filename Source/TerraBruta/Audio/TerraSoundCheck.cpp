@@ -1,4 +1,4 @@
-﻿// -TerraSoundTest=<folder>: renders every sound without an audio device, writes each to a WAV file and measures peak, loudness,
+// -TerraSoundTest=<folder>: renders every sound without an audio device, writes each to a WAV file and measures peak, loudness,
 // edges and spectrum. Nobody listens here: a pass means clean, balanced and different, not beautiful.
 #include "Audio/TerraSoundscape.h"
 
@@ -73,6 +73,22 @@ void Spectrum(const FStereo& S, TArray<double>& Out)
         }
         for (int32 I = 0; I < N / 2; ++I) { Out[I] += Re[I] * Re[I] + Im[I] * Im[I]; }
     }
+}
+
+// How much of the power sits in the three loudest neighbouring lines, in the worst tenth of the windows: high for whistles and blips.
+float Whistle(const FStereo& S)
+{
+    TArray<float> Share;
+    TArray<double> P;
+    for (int32 At = 2 * Rate; At + 4096 <= S.Num(); At += 8192)
+    {
+        Spectrum(FStereo(S.GetData() + At, 4096), P);
+        double Sum = 0.0, Most = 0.0;
+        for (int32 I = 3; I < 400; ++I) { Sum += P[I]; Most = FMath::Max(Most, P[I - 1] + P[I] + P[I + 1]); }
+        Share.Add(float(Most / FMath::Max(Sum, 1.e-12)));
+    }
+    Share.Sort();
+    return Share.Num() ? Share[Share.Num() * 9 / 10] : 1.f;
 }
 
 struct FMeasured { float Peak = 0.f, Lufs = -99.f, First = 0.f, Last = 0.f, Jump = 0.f, Middle = 0.f, Low = 0.f, Mid = 0.f, High = 0.f, Air = 0.f; };
@@ -218,6 +234,18 @@ void TerraSound::RunCheck(const FString& Folder)
     Tell(TEXT("stream_small"), OfBed(Stream, Running(0.2f, 0.4f)), -48.f, -28.f, Ceiling);
     Tell(TEXT("stream_flood"), OfBed(Stream, Running(1.f, 2.5f)), -34.f, -17.f, Ceiling);
     Tell(TEXT("wading"), OfBed(Wading, Wade(0.4f, 1.4f)), -42.f, -20.f, Ceiling);
+    const struct { const TCHAR* Name; EVoice Voice; FBed Bed; } Waters[] = { { TEXT("small stream"), Stream, Running(0.35f, 0.5f) }, { TEXT("flood"), Stream, Running(1.f, 2.5f) }, { TEXT("wading"), Wading, Wade(0.4f, 1.4f) } };
+    for (const auto& Q : Waters)
+    {
+        FMix Mix;
+        FStereo S;
+        S.SetNumZeroed(2 * 10 * Rate);
+        Mix.Set(Q.Voice, Q.Bed);
+        Mix.Render(S.GetData(), 10 * Rate);
+        const float Share = Whistle(S);
+        bPass &= Share < 0.28f;
+        UE_LOG(LogTerra, Display, TEXT("TERRA_SOUNDTEST %s: %.0f%% of the power in one pitch  %s"), Q.Name, 100.f * Share, Share < 0.28f ? TEXT("ok") : TEXT("WHISTLES"));
+    }
     Tell(TEXT("wind_valley"), OfBed(Wind, Blowing(0.12f, false), 8.f), -50.f, -30.f, Ceiling);
     Tell(TEXT("wind_top"), OfBed(Wind, Blowing(0.8f, false), 8.f), -38.f, -20.f, Ceiling);
     Tell(TEXT("rain_light"), OfBed(Rain, Raining(3.f, false)), -46.f, -26.f, Ceiling);

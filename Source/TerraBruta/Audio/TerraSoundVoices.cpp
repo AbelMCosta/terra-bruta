@@ -1,4 +1,4 @@
-﻿// What each thing sounds like: the numbers behind the mixer's voices. Pitches in Hz, times in seconds.
+// What each thing sounds like: the numbers behind the mixer's voices. Pitches in Hz, times in seconds.
 #include "Audio/TerraSoundMix.h"
 
 namespace TerraSound
@@ -40,7 +40,7 @@ FBed Dress(terra::ESoil Soil, float Moisture)
     B[FBed::Band] = S.Band; B[FBed::BandHz] = S.BandHz * (1.f - 0.5f * Soak); B[FBed::BandDamp] = S.BandDamp;
     B[FBed::Grit] = S.Grit * (1.f - 0.7f * Soak); B[FBed::GritRate] = S.GritRate; B[FBed::GritHz] = S.GritHz * (1.f - 0.3f * Soak); B[FBed::GritDamp] = S.GritDamp;
     B[FBed::Rough] = S.Rough; B[FBed::RoughHz] = S.RoughHz;
-    B[FBed::Bubble] = 0.5f * FMath::SmoothStep(0.65f, 0.95f, Wet) * (IsFine(Soil) ? 1.f : 0.4f); B[FBed::BubbleRate] = 14.f; B[FBed::BubbleHz] = 420.f;
+    B[FBed::Babble] = 0.5f * FMath::SmoothStep(0.65f, 0.95f, Wet) * (IsFine(Soil) ? 1.f : 0.4f); B[FBed::BabbleRate] = 7.f; B[FBed::BabbleHz] = 380.f;
     return B;
 }
 }
@@ -77,9 +77,9 @@ FBed Running(float Flow, float Speed)
     const float Pace = FMath::Clamp(Speed / 2.5f, 0.f, 1.f);
     B[FBed::Gain] = 0.42f * FMath::Clamp(Flow, 0.f, 1.f);
     B[FBed::Rumble] = 0.25f * Pace; B[FBed::RumbleHz] = 140.f;
-    B[FBed::Band] = 0.25f + 0.40f * Pace; B[FBed::BandHz] = 900.f + 900.f * Pace; B[FBed::BandDamp] = 1.7f;
-    B[FBed::Rough] = 0.30f; B[FBed::RoughHz] = 3.f;
-    B[FBed::Bubble] = 0.55f - 0.25f * Pace; B[FBed::BubbleRate] = 45.f + 60.f * Pace; B[FBed::BubbleHz] = 850.f;
+    B[FBed::Band] = 0.08f + 0.34f * Pace; B[FBed::BandHz] = 1100.f + 500.f * Pace; B[FBed::BandDamp] = 1.9f; // fast water roars, slow water babbles
+    B[FBed::Rough] = 0.20f; B[FBed::RoughHz] = 1.5f;
+    B[FBed::Babble] = 0.75f - 0.15f * Pace; B[FBed::BabbleRate] = 4.5f + 4.f * Pace; B[FBed::BabbleHz] = 760.f;
     return B;
 }
 
@@ -89,9 +89,9 @@ FBed Wade(float Depth, float Speed)
     const float Pace = FMath::Clamp(Speed / 2.5f, 0.f, 1.f), Deep = FMath::Clamp(Depth / 0.6f, 0.f, 1.f);
     B[FBed::Gain] = 0.50f * Pace * (0.35f + 0.65f * Deep);
     B[FBed::Rumble] = 0.30f * Deep; B[FBed::RumbleHz] = 110.f;
-    B[FBed::Band] = 0.55f; B[FBed::BandHz] = 1000.f - 350.f * Deep; B[FBed::BandDamp] = 1.5f;
+    B[FBed::Band] = 0.35f; B[FBed::BandHz] = 1000.f - 350.f * Deep; B[FBed::BandDamp] = 1.5f;
     B[FBed::Rough] = 0.75f; B[FBed::RoughHz] = 2.2f + 2.f * Pace; // sloshes
-    B[FBed::Bubble] = 0.35f; B[FBed::BubbleRate] = 40.f; B[FBed::BubbleHz] = 600.f;
+    B[FBed::Babble] = 0.60f; B[FBed::BabbleRate] = 6.f; B[FBed::BabbleHz] = 620.f - 150.f * Deep;
     return B;
 }
 

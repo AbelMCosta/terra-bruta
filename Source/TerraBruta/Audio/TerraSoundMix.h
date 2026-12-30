@@ -1,4 +1,4 @@
-﻿// The sounds of soil, steps, water, weather and menus, synthesised. Plain DSP without engine objects, so that the
+// The sounds of soil, steps, water, weather and menus, synthesised. Plain DSP without engine objects, so that the
 // check can render every sound offline. The game thread sets targets and queues hits; Render runs on the audio thread
 // and neither allocates nor locks.
 #pragma once
@@ -17,7 +17,7 @@ enum class EBus : uint8 { Soil, World, Menu, Count };
 // A sound that goes on: noise shaped by its material. All levels 0..1.
 struct FBed
 {
-    enum EParam : uint8 { Gain, Pan, Cut, Rumble, RumbleHz, Band, BandHz, BandDamp, Grit, GritRate, GritHz, GritDamp, Rough, RoughHz, Bubble, BubbleRate, BubbleHz, Count };
+    enum EParam : uint8 { Gain, Pan, Cut, Rumble, RumbleHz, Band, BandHz, BandDamp, Grit, GritRate, GritHz, GritDamp, Rough, RoughHz, Babble, BabbleRate, BabbleHz, Count };
     float V[Count] = { 0.f, 0.f, 16000.f, 0.f, 100.f, 0.f, 800.f, 1.4f, 0.f, 100.f, 2000.f, 0.5f, 0.f, 4.f, 0.f, 20.f, 900.f };
     float& operator[](EParam P) { return V[P]; }
     float operator[](EParam P) const { return V[P]; }
@@ -71,15 +71,17 @@ private:
         void Tune(float Hz, float Damp);
         float Band(float X) { const float Hp = (X - (K + G) * S1 - S2) * H, Bp = G * Hp + S1; S1 = G * Hp + Bp; const float Lp = G * Bp + S2; S2 = G * Bp + Lp; return Bp; }
     };
-    struct FBubble { float Env = 0.f, Fall = 0.f, Phase = 0.f, Step = 0.f, Rise = 0.f, In = 1.f; };
+    // Moving water: noise in bands that swell, sink and change pitch each for itself, different in the two ears. No tones.
+    struct FBabble { FFilter F; float Env = 0.2f, Goal = 0.2f, Pitch = 1.f, PitchGoal = 1.f; };
+    static constexpr int32 Bands = 6;
     struct FBedState
     {
         float P[FBed::Count];
-        float Low1 = 0.f, Low2 = 0.f, Out = 0.f, Mod = 0.5f, ModGoal = 0.5f, Clock = 0.f, L = 0.f, R = 0.f;
+        float Low1 = 0.f, Low2 = 0.f, OutL = 0.f, OutR = 0.f, Mod = 0.5f, ModGoal = 0.5f, Clock = 0.f, L = 0.f, R = 0.f;
         FFilter Body, Grain[6];
         float GrainScale[6] = {};
-        FBubble Drop[5];
-        int32 NextGrain = 0, NextDrop = 0;
+        FBabble Babble[2][Bands];
+        int32 NextGrain = 0;
         bool bAwake = false;
     };
     struct FHitState

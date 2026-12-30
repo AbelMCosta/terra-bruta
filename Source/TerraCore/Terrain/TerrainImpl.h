@@ -225,6 +225,7 @@ private:
     void StepWater(float dt);
     float WaterDt() const;
     void WakeWater(int block);
+    void SeepMud(int i, float seconds);
     void FluxPass(int b, float dt);
     void LimitPass(int b, float dt);
     void MovePass(int b, float dt, float& maxChange, float& maxFlux);

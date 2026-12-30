@@ -119,7 +119,13 @@ void ATerraPlayerController::TickStakes(UTerraGameSubsystem& G, float DeltaTime)
     FRotator Rotation;
     GetPlayerViewPoint(Origin, Rotation);
     G.AimedStake = G.StakeAt(Origin, Rotation.Vector());
-    if (G.AimedStake == INDEX_NONE) { StakeHold = 0.f; return; }
+    if (G.AimedStake == INDEX_NONE)
+    {
+        StakeHold = 0.f;
+        const float Way = 15.f * (float(WasInputKeyJustPressed(TerraKeys::Get(ETerraKey::RotateRight))) - float(WasInputKeyJustPressed(TerraKeys::Get(ETerraKey::RotateLeft))));
+        if (Way != 0.f) { G.TurnPlaceableAt(Origin, Rotation.Vector(), Way); }
+        return;
+    }
     const auto Axis = [this](const FKey& Up, const FKey& Down, const FKey& PadUp, const FKey& PadDown)
     {
         return float(IsInputKeyDown(Up) || IsInputKeyDown(PadUp)) - float(IsInputKeyDown(Down) || IsInputKeyDown(PadDown));

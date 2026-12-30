@@ -125,6 +125,26 @@ void Machine::FindContacts(float dt)
     }
 }
 
+namespace
+{
+// Of the moisture of the ground, how much a machine feels at most: 1 = all of it.
+float WorstMoisture(const Spec& s, ESoil soil)
+{
+    float most = 1.f;
+    switch (s.type)
+    {
+    case EVehicle::Dozer: case EVehicle::Excavator: most = 0.60f; break;
+    case EVehicle::Compactor: most = 0.55f; break;
+    case EVehicle::WheelLoader: most = 0.48f; break;
+    case EVehicle::ArticulatedTruck: most = 0.62f; break;
+    default: return most;
+    }
+    if (soil == ESoil::Sand) return std::min(most, 0.35f); // damp sand is firm, and big tyres stand on it
+    return soil == ESoil::Mud && !s.tracked ? most - 0.14f : most;
+}
+float Stretch(const Spec& s) { return s.tracked ? 1.f : s.type == EVehicle::DirtBike || s.type == EVehicle::Trailer ? 0.f : 1.5f; }
+template <class T> float Softness(const T& c) { return c.ground.soil == ESoil::Mud ? std::max(c.wet, Smooth01((c.ground.moisture - 0.3f) / 0.2f)) : c.wet; }
+}
 // Longitudinal soil force written as F = f0 + c (tread speed - ground speed), so that the wheel
 // speed can be solved implicitly: the shear curve is far too stiff for an explicit step.
 void Machine::ShearCurve(int i, float dt)
@@ -138,20 +158,30 @@ void Machine::ShearCurve(int i, float dt)
     in.normalLoad = c.N / s.share;
     in.width = s.width;
     in.length = s.length;
-    if (S.type == EVehicle::Compactor)
+    if (const float most = WorstMoisture(S, c.ground.soil); most < 1.f)
     {
-        // Sunk into soaked ground, drum and tyres rest on a longer stretch and reach the firmer soil below: it crawls on instead of being trapped.
-        in.length *= 1.f + 1.5f * c.wet;
-        in.ground.moisture = std::min(in.ground.moisture, 0.55f);
+        // Sunk into soaked ground, tyres, drum and tracks rest on a longer stretch and their lugs reach the firmer soil under the
+        // slurry: machines of this kind are slow in a bog, but not trapped by any wet field.
+        in.length *= 1.f + Stretch(S) * Softness(c);
+        in.ground.moisture = std::min(in.ground.moisture, most);
+        // The formula counts standing water as wetter ground still.
+        if (c.ground.waterDepth > 0.02f) in.ground.moisture = std::max(0.f, in.ground.moisture - 0.3f);
     }
     in.lugFactor = s.lug;
     in.forwardSpeed = c.vf;
     in.lateralSpeed = c.vl;
-    float wade = 0.f;
+    float wade = 0.f, plough = 1.f;
     if (s.knobs > 0.f)
     {
+        // In loose sand and mud a soft tyre with tall knobs settles into its own trough and paddles: a longer print, and it rides up on what it throws back.
+        if (c.ground.soil == ESoil::Sand || c.ground.soil == ESoil::Mud)
+        {
+            const float loose = Smooth01((0.9f - c.ground.compaction) / 0.4f);
+            in.length *= 1.f + 1.2f * loose;
+            plough = 1.f - 0.5f * loose;
+        }
         const float wet = c.ground.moisture + (c.ground.waterDepth > 0.02f ? 0.15f : 0.f);
-        in.ground.moisture = std::min(wet, 0.3f + 0.4f * std::max(0.f, wet - 0.3f));
+        in.ground.moisture = std::min(wet, 0.3f + (c.ground.soil == ESoil::Sand || c.ground.soil == ESoil::Mud ? 0.05f : 0.3f) * std::max(0.f, wet - 0.3f));
         in.ground.waterDepth = 0.f;
         wade = 450.f * s.width * std::min(c.ground.waterDepth, 1.f) * c.vf * c.vf;
     }
@@ -181,7 +211,7 @@ void Machine::ShearCurve(int i, float dt)
     c.c = o.longitudinal / de * s.share;
     c.lateral = o.lateral * s.share;
     c.limit = 1.3f * std::fabs(o.longitudinal) * s.share + 0.2f * c.N;
-    c.rolling = o.rolling * s.share + wade;
+    c.rolling = o.rolling * s.share * plough + wade;
     c.slip = std::fabs(o.slip) * Clamp(std::fabs(d) / 0.3f, 0.f, 1.f);
 }
 
@@ -321,7 +351,8 @@ void Machine::Engine(float dt)
             if (dir != 0 || turning)
             {
                 UnitTarget[u] = TrackTarget[u];
-                UnitGov[u] = std::min(S.driveForce, 0.5f * power / std::max(0.2f, std::fabs(St.omega[u])));
+                // In a turn the outer track takes what the inner one gives back.
+                UnitGov[u] = std::min(S.driveForce, (turning ? 1.6f : 0.5f) * power / std::max(0.2f, std::fabs(St.omega[u])));
             }
             else TrackTarget[u] = St.omega[u];
             used += std::fabs(UnitTorque[u] * St.omega[u]);
@@ -523,7 +554,7 @@ void Machine::PressSoil(float dt)
         const bool drum = S.type == EVehicle::Compactor && s.unit == 2;
         if ((c.N <= 0.f && !(drum && vibrating && touching > 0)) || (Steps + uint32_t(i)) % every != 0) continue;
         const float step = dt * float(every);
-        const float area = std::max(s.width, 0.25f) * s.length * s.share * (S.type == EVehicle::Compactor ? 1.f + 1.5f * c.wet : 1.f);
+        const float area = std::max(s.width, 0.25f) * s.length * s.share * (1.f + Stretch(S) * c.wet);
         if (c.N <= 0.f)
         {
             // The drum bridges a shallow rut here. The soil in it is shaken by its neighbours all the same, about half as hard.

@@ -153,6 +153,8 @@
       "Occupied": "Essa máquina está ocupada.",
       "OreSale": "venda de material",
       "PipeEnd": "Tubo: marca a outra ponta. {0} m, {1} €",
+      "PumpHint": "Bomba: {0} {1} roda. A água sai na ponta da mangueira",
+      "PumpPlaced": "Bomba a trabalhar. Aponta para ela e usa {0} {1} para a rodar.",
       "PipeStart": "Tubo: marca a primeira ponta, no fundo de um dos lados",
       "PlaceHelp": "Posiciona: clique/{0} confirma, botão direito cancela, {1} {2} roda.",
       "RainStart": "Começou a chover.",

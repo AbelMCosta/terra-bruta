@@ -6,6 +6,12 @@ Gravidade: **S1** fecha o jogo ou perde dados, **S2** função importante com de
 
 ## Ordem de prioridade
 
+### 0. Prioridade pedida a 30/12: todas as máquinas em todos os terrenos
+
+| # | O quê | Gravidade | O que se viu | O que fazer |
+|---|---|---|---|---|
+| 0 | As máquinas têm muitos erros conforme o terreno | S2 | Em jogo: patinam, atolam, a lâmina enterra-se | `Tests/test_machines.cpp`: cada máquina em 6 terrenos, 5 estados de humidade e 3 relevos; corrigir tudo o que falhar |
+
 ### 1. Não perder nada nem fechar sozinho
 
 | # | O quê | Gravidade | O que se viu | O que fazer |
@@ -114,6 +120,12 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 
 ## Estado em 30/12/2026
 
+- **Pântano e tração:** lagartas, pá e camião assentam em mais comprimento no solo encharcado; a água à superfície já não conta duas vezes como humidade; a lama deixa passar a água entre covas (`Terrain::SeepMud`). A lâmina de ré já não corta, e com a alavanca largada mantém a altura. Teste novo: `Tests/test_ditch.cpp` (vala do pântano até à ribeira, bomba, terra molhada, empurrar).
+- **Ensaio de máquinas:** `Tests/test_machines.cpp` (588 combinações, menos de 2 minutos em paralelo). Primeira passagem: 109 com falhas (mota 37, escavadora 56 a virar, cilindro 10, pá 3, camião 2, reboque 1). Corrigido em `ShearCurve` e nos motores da escavadora. Falta: ferramentas a trabalhar em cada solo, reboque carregado e engatado, e o mesmo com grãos.
+- **Bulldozer, por resolver:** com a lâmina muito enterrada em barro seco ainda quase para de frente (5 a 6 m em 12 s, contra 26 m de ré). Em 1 de 10 variações de `test_blade` 11 sobe às cegas um monte a 30 graus e tomba no topo.
+- **Concha:** menos de 5 % da capacidade é uma crosta presa ao fundo; antes nivelava-se pelo mundo e deslizava ao inclinar.
+- **Bomba de drenagem:** eram quatro caixas e a água aparecia a 25 m sem mangueira. Modelo novo em `TerraPlaceablePump.cpp`: flutua, tem mangueira que segue o terreno, jato na saída e corpo sólido. As teclas de rodar também funcionam depois de colocada (e nos tapetes). Teste: `-TerraPumpShots=<pasta>`.
+- **Som da água:** cada bolha era um seno que subia de tom (até 46 % da potência num só tom). Agora são seis faixas de ruído por ouvido, cada uma a subir, descer e mudar de tom por si (`FBed::Babble`). `-TerraSoundTest` recusa água com mais de 28 % num só tom.
 - **Volantes e joysticks:** `Input/TerraDevices` lê os aparelhos por DirectInput (os comandos Xbox ficam com o motor) e `Input/TerraWheel` diz o que cada eixo e botão faz. Um botão carrega na tecla da sua ação, por isso tudo o que ouve as teclas funciona com ele. Teste: `-TerraWheelTest=<pasta>`, com volante e joystick simulados. **Falta:** experimentar com um volante verdadeiro, sobretudo a força e os pedais.
 - **Onda ao começar um jogo novo:** o terreno encharcado ao lado do estaleiro nascia cheio até à altura da borda, mas o aterro do estaleiro e a estrada cortam essa borda. A água (até 34 cm) saía no primeiro segundo. `TerrainGen.cpp` enche agora cada poça só até à saída mais baixa. Teste: `test_areas 4 x`. As gravações guardam a água toda e não mudam.
 - **Pirâmides de barro:** reproduzidas em `test_heaps` (carregadora e camião a patinar em barro encharcado: 1,9 m). A causa era `Terrain::Press`: o barro espremido repartia-se por igual em volta da roda, mesmo sobre o que já estava alto. Agora só sobe até 0,6 m acima do fundo da roda: e no máximo 0,25 m acima do terreno à volta (`RimTop`), também para o que a roda arranca a patinar. Montes de 0,3 a 0,5 m em frente (limite 0,6); até 0,75 m a virar no mesmo sítio com as rodas enterradas, e aí param (limite 0,8).

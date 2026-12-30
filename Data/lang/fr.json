@@ -3,6 +3,8 @@
   "language": "Français",
   "texts": {
     "TerraGame": {
+      "PumpHint": "Pompe : {0} {1} tourne. L'eau sort au bout du tuyau",
+      "PumpPlaced": "Pompe en marche. Vise-la et utilise {0} {1} pour la tourner.",
       "PipeStart": "Tuyau : marquez le premier bout, au fond d'un des côtés",
       "PipeEnd": "Tuyau : marquez l'autre bout. {0} m, {1} €",
       "Earned": "+{0} € ({1})",
