@@ -9,6 +9,7 @@ namespace terra
 namespace
 {
 constexpr int kSweeps = 2;          // per substep, one in each direction
+constexpr float kSpring = 0.2f;     // m/s at most that a grain gets beyond what a tool or a fall can have given it
 constexpr float kPush = 1.75f;        // m/s at most with which grains that overlap are moved apart
 constexpr float kCarry = 2.f;       // of the weight of the soil above a contact, what the release may give as speed: enough to carry a pile
 constexpr float kSideways = 0.4f;   // share of the vertical load that soil passes on sideways (earth pressure at rest, 1 - sin of the friction angle)
@@ -399,7 +400,17 @@ void GrainSim::SolveGround(int first, int last, int chunk, float h, bool lastSub
             force[k] -= shift * (b.eq * Soils().density[b.soil] * invH * invH);
         }
         Vec3 v((p.x - q.x) * invH, (p.y - q.y) * invH, (p.z - q.z) * invH);
-        const float speed = Length(v);
+        float speed = Length(v);
+        // Contacts pass on what a tool or a fall has given. Squeezed soil that springs back adds to it from grain to grain:
+        // that much is no more than a tremble, or crumbs hop off the crest of a heap before a standing blade.
+        const float most = toolSpeed + kSpring + std::sqrt(2.f * kGravity * std::max(0.f, topGrain - p.z));
+        if (speed > most)
+            if (const float had = Length(b.vel); speed > had)
+            {
+                v *= std::max(most, had) / speed;
+                speed = std::max(most, had);
+                p.x = q.x + v.x * h; p.y = q.y + v.y * h; p.z = q.z + v.z * h;
+            }
         if (speed > kMaxSpeed) v *= kMaxSpeed / speed;
         // Static friction: supported and hardly moving means not moving.
         else if (speed < kStatic && (held[i] || b.grounded)) { p.x = q.x; p.y = q.y; p.z = q.z; v = Vec3(); }
@@ -428,6 +439,16 @@ void GrainSim::Solve(int steps)
     const int nTools = static_cast<int>(moving.size()), total = steps * kGrainSubsteps;
     plates.resize(nTools);
     stats.pairs = 0;
+    // The fastest corner of all tools: what it has given wears off by friction. And the highest grain, where every fall begins.
+    toolSpeed = std::max(0.f, toolSpeed - 0.65f * kGravity * steps * kGrainStep);
+    for (const GrainTool& g : moving)
+        for (int k = 0; k < 8; ++k)
+        {
+            const Vec3 c((k & 1 ? 1.f : -1.f) * g.half.x, (k & 2 ? 1.f : -1.f) * g.half.y, (k & 4 ? 1.f : -1.f) * g.half.z);
+            toolSpeed = std::max(toolSpeed, Length(g.curr.ToWorld(c) - g.prev.ToWorld(c)) / (std::max(1, steps) * kGrainStep));
+        }
+    topGrain = -1e9f;
+    for (const Node& n : node) topGrain = std::max(topGrain, n.p.z);
     for (int s = 0; s < steps; ++s)
     {
         Sort();

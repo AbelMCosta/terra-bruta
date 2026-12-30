@@ -323,7 +323,11 @@ void GrainSim::Smear(int i, float z, const Vec3& f)
     // A blade strikes a hollow off level: first what already lies in it, then the fine part of what it pushes.
     Finish();
     const float px = t.g.origin.x + float(i % t.g.nx) * cell, py = t.g.origin.y + float(i / t.g.nx) * cell, area = cell * cell;
-    float gap = z - t.g.h[i];
+    // Not all at once: a deep hollow filled in one step made the ground jump. Slower than this (6 cm) the tracks fell
+    // into what was still open, and a machine with its blade held down in clay leant by 50 to 80 degrees.
+    constexpr float kFill = 0.085f; // m a step
+    const auto open = [&] { return std::min(z - t.g.h[i], kFill - t.Raised(i)); };
+    float gap = open();
     for (size_t k = 0; k < node.size() && gap > 0.001f;)
     {
         const Point& p = node[k].p;
@@ -335,7 +339,7 @@ void GrainSim::Smear(int i, float z, const Vec3& f)
         const float r = left > 0.f ? p.r * std::cbrt(left) : 0.f, use = r > 0.7f * kGrainMin ? b.eq * (1.f - left) : b.eq;
         t.AddLooseOne(i, b.soil, use / area, b.moisture);
         t.Refresh(i);
-        gap = z - t.g.h[i];
+        gap = open();
         if (use < b.eq)
         {
             body[k].eq -= use;

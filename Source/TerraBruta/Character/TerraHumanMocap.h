@@ -41,5 +41,11 @@ private:
     float PelvisDrop = 0.f, LastYaw = 0.f, HeadYaw = 0.f, HeadPitch = 0.f, BaseBlend = 1.f;
     int32 Base = 0, PrevBase = 0; // 0 forwards, 1 right, 2 backwards, 3 left
     bool bJumped = false, bWasAir = false;
+    float Squat = 0.f, Leap = 0.f, AirLean = 0.f; // hips lowered, 0 jump from standing .. 1 at a run, trunk forward
+    float ArmUp[2] = { 0.f, 0.f }, ArmBend = 0.3f, ArmOut = 0.17f, ArmWeight = 0.f; // the swing of the arms in a jump
+    int32 Lead = 0;               // the leg that goes first in a leap
+    float Touch = 0.f;            // 1 on touching the ground, fades: the stride takes the feet over from the fall
+    FVector3f AirFoot[2] = { FVector3f::ZeroVector, FVector3f::ZeroVector };
+    FQuat4f AirTurn[2] = { FQuat4f::Identity, FQuat4f::Identity };
     FVector LastLocation = FVector::ZeroVector;
 };

@@ -74,5 +74,6 @@ Ferramentas (scratchpad da sessao): charshots\chara.ps1 (-Build -Mats -Shots -Ta
 - Relevo do tecido nos materiais (RELIEF em cloth.py): dobras, costuras, bolsos, fecho; as articulacoes vem de DressPerson (JSh, JEl, JKn, JFt).
 - Buraco debaixo do queixo: a regra que corta os ombros da cabeca (mats.py, M_Human_Skin; kept em cloth.py) deixa agora a pele da frente. Visto nas 10 caras.
 - Manga cosida a camisa (sew), colete e camisa sem amolgados (relax), camisa da mulher solta.
-- Fraco: a bainha da manga curta do homem ainda tem pequenas ondas; primeira pessoa por ver com a roupa nova.
+- Bainha da manga curta direita: cada ponto fica onde foi cortado ao longo do braco, fora da pele, e a dobra de dentro segue-o. Cinto sem dentes (rim 0.35). Primeira pessoa vista: bem.
+- Salto (TerraHumanMocap.cpp, "jump, fall, land"): balanco 0,24 s com os bracos atras, bicos dos pes, joelhos ao subir, pernas a procurar o chao, rececao; a correr, passada aberta (Leap, Lead). Atencao: FMath::SmoothStep com os limites trocados da 1 onde devia dar 0; era isso que punha a pose de queda na subida.
 - Para refazer so os corpos: exportar M1_FullBody e F1_FullBody, cloth.py, own.py.

@@ -537,9 +537,9 @@ def garment(body, keep, fields, iterations, offset, rim=0.8, slot="shirt"):
     border = [v for v in edges.values() if v]
     evened(pos, border)
     outer = len(pos)
+    inner = {}
     # A turned-in edge gives the cloth a thickness.
     if rim:
-        inner = {}
         def under(i):
             if i not in inner:
                 inner[i] = len(pos)
@@ -548,7 +548,7 @@ def garment(body, keep, fields, iterations, offset, rim=0.8, slot="shirt"):
         for a, b in border: # wound against the edge, like its neighbour would be
             ia, ib = under(a), under(b)
             tris += [(b, a, ia), (b, ia, ib)]
-    return {"slot": slot, "pos": pos, "nrm": nrm, "wgt": wgt, "tri": tris, "edge": border, "outer": outer}
+    return {"slot": slot, "pos": pos, "nrm": nrm, "wgt": wgt, "tri": tris, "edge": border, "outer": outer, "inner": inner, "rim": rim, "from": [mixed(body.P, s) for s in verts]}
 
 
 def close_neck(body, g):
@@ -886,7 +886,7 @@ def build(who, size):
     shirt = garment(b, lambda i: True, shirtfields + [lambda p: cut - armpos(p)], 8, under_vest, slot="shirt")
     sleeve = garment(b, arm, shirtfields + [lambda p: armpos(p) - cut], 8, shirt_off, slot="sleeve")
     out.append(sleeve)
-    out.append(garment(b, arm, [lambda p: armpos(p) - (cut - 2.0), lambda p: 0.5 - b.wrist(p)], 0, lambda p, n: 0.05, rim=0, slot="arms"))
+    out.append(garment(b, arm, [lambda p: armpos(p) - (cut - 0.7), lambda p: 0.5 - b.wrist(p)], 0, lambda p, n: 0.05, rim=0, slot="arms"))
     # The hands at rest hang below the waist: the shirt field above must not take the legs with them.
     heads = head_skin(b, who)
     line = neckline(b, shirt)
@@ -903,14 +903,34 @@ def build(who, size):
     else:  # a work shirt hangs loose; it does not cling
         hang(b, shirt, 0.10, ux)
         relax(b, shirt, lambda p: (1 - smooth(ux - 4, ux, abs(p[0]))) * smooth(J["spine_03"][1], J["spine_03"][1] + 4.0, p[1]) * smooth(WZ + 6, WZ + 12, p[2]) * (1 - smooth(uz - 8, uz - 2, p[2])), 40, True)
-    for g in (shirt, sleeve):  # the hem of the short sleeve runs straight round the arm
-        for i in {i for e in g["edge"] for i in e}:
-            p = g["pos"][i]
-            if abs(armpos(p) - cut) < 2.0:
-                s_ = b.side(p)
-                g["pos"][i] = add(p, mul(norm(sub(J["lowerarm_" + s_], sho[s_])), cut - armpos(p)))
-    sew(b, shirt, sleeve, lambda p: 1 - smooth(3.0, 7.0, abs(armpos(p) - cut)) if armpos(p) > 0 else 0.0,
-        lambda p: norm(sub(J["lowerarm_" + b.side(p)], sho[b.side(p)])), 14)
+    # The hem of the short sleeve runs straight round the arm. Evening the cloth out moved its points by centimetres along the
+    # arm too, some past the hem: there each keeps the place along the arm that it was cut at, or the cloth folds over itself.
+    def arm_of(p):
+        s_ = b.side(p)
+        return sho[s_], norm(sub(J["lowerarm_" + s_], sho[s_]))
+    def near_hem(q):
+        return 1 - smooth(5.0, 9.0, abs(armpos(q) - cut)) if armpos(q) > 0 else 0.0
+    for g in (shirt, sleeve):
+        for i, q in enumerate(g["from"]):
+            k, p = near_hem(q), g["pos"][i]
+            if k > 0:
+                o, d = arm_of(q)
+                g["pos"][i] = add(p, mul(d, k * dot(sub(q, p), d)))
+    sew(b, shirt, sleeve, lambda p: 1 - smooth(3.0, 7.0, abs(armpos(p) - cut)) if armpos(p) > 0 else 0.0, lambda p: arm_of(p)[1], 14)
+    for g in (shirt, sleeve):
+        for i, q in enumerate(g["from"]):  # outside the skin everywhere
+            if near_hem(q) > 0:
+                o, d = arm_of(q)
+                out_p, out_q = (sub(v, add(o, mul(d, dot(sub(v, o), d)))) for v in (g["pos"][i], q))
+                r, least = math.sqrt(dot(out_p, out_p)), math.sqrt(dot(out_q, out_q)) + 0.55 * near_hem(q)
+                if 0.01 < r < least:
+                    g["pos"][i] = add(g["pos"][i], mul(out_p, least / r - 1.0))
+        # The turned-in side was made before the hem was straight: it follows, square to the arm.
+        for i, k in g["inner"].items():
+            q = g["from"][i]
+            if abs(armpos(q) - cut) < 0.2:
+                d, n = arm_of(q)[1], g["nrm"][i]
+                g["pos"][k] = sub(g["pos"][i], mul(norm(sub(n, mul(d, dot(n, d)))), g["rim"]))
     close_neck(b, shirt)
     out.append(shirt)
     cut_at = KN + 7.0  # where shorts end
@@ -926,7 +946,7 @@ def build(who, size):
     out += [upper, lower]
     out.append(garment(b, notarm, [lambda p: cut_at + 2.0 - p[2], lambda p: p[2] - (BT - 2.5)], 0, lambda p, n: 0.05, rim=0, slot="legs"))
     belt = garment(b, notarm, [lambda p: WZ + 0.6 - p[2], lambda p: p[2] - (WZ - 3.6)], 12,
-                   lambda p, n: trouser_off(p, n) + 0.45, rim=0.7, slot="belt")
+                   lambda p, n: trouser_off(p, n) + 0.45, rim=0.35, slot="belt")  # thinner than the gap, or the trousers show through its edge
     out.append(belt)
     out += boots(b)
     hands = garment(b, arm, [lambda p: b.wrist(p) + 2.0], 0, lambda p, n: 0.12, rim=0, slot="hands")

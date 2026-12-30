@@ -42,7 +42,8 @@ int main(int, char** argv)
         if (k % 10 == 9) { const Vec3 p = v->ModelTransform().pos; const TerrainSample s = w.t->Sample(w.At(at.x, at.y).x, w.At(at.x, at.y).y); std::printf("%4.0f s: up %.2f m at %.1f %.1f soil %d loose %.2f, step %.2f, machine %.1f %.1f %.2f slip %.2f\n", t + 4.f, up, at.x, at.y, int(s.soil), s.looseDepth, steep, p.x - w.At(0.f, 0.f).x, p.y - w.At(0.f, 0.f).y, p.z, v->Telemetry().slip); }
     }
     std::printf("most %.2f m, step %.2f\n", most, mostStep);
-    Check(most < 0.8f, "no pyramids"); // 0.3 to 0.55 m straight ahead, up to 0.75 m when it turns with buried wheels
+    // Turning on the spot with buried wheels leaves a rim round the machine: up to 0.75 m, then it grows no more.
+    Check(most < (way == 3 ? 0.8f : 0.6f), "no pyramids");
     std::printf("%d failed\n", gFailed);
     return gFailed ? 1 : 0;
 }

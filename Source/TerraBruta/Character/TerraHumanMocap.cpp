@@ -159,7 +159,7 @@ void FTerraHumanMocap::Apply(const FModel& Model, const FTerraAnimInput& In, flo
     const float K = Model.Bones[Pelvis].Pos.Z / MocapHipHeight; // our legs to theirs
 
     // ---- speed, direction, gait ----
-    const float Now = bOnGround ? In.LocalVel.Size() : 0.f;
+    const float Now = bOnGround || bAir ? In.LocalVel.Size() : 0.f; // kept in the air, so that a runner lands running
     Speed = Ease(Speed, Now, 12.f, Dt);
     Moving = Ease(Moving, FMath::Clamp((Now - 0.08f) / 0.55f, 0.f, 1.f), 9.f, Dt);
     if (Now > 0.15f)
@@ -182,7 +182,7 @@ void FTerraHumanMocap::Apply(const FModel& Model, const FTerraAnimInput& In, flo
     const float Cycle = FMath::Lerp(Cw.Speed * Cw.Duration / Cw.Cycles, Cj.Speed * Cj.Duration / Cj.Cycles, Jog) * K;
     // Slower than the capture: shorter steps and a slower beat, both by the same amount.
     const float Stride = FMath::Clamp(FMath::Sqrt(Speed / Natural), 0.45f, 1.1f);
-    if (Speed > 0.05f) { Phase = FMath::Fmod(Phase + Dt * Speed / (Cycle * Stride), 6.f); }
+    if (Speed > 0.05f && !bAir) { Phase = FMath::Fmod(Phase + Dt * Speed / (Cycle * Stride), 6.f); }
 
     FSample S;
     const float IdleCycle = Time / MocapClips[ClipIdle].Duration;
@@ -215,35 +215,113 @@ void FTerraHumanMocap::Apply(const FModel& Model, const FTerraAnimInput& In, flo
     }
 
     // ---- jump, fall, land ----
+    // Wind-up: down with the arms back, then up on the toes with the arms swinging forward. In the air the knees come up to the
+    // top and the legs reach for the ground on the way down; it is met with bent knees. Nothing jumps from one frame to the next.
+    const float Down = bOnGround ? FMath::SmoothStep(0.f, 0.5f, In.Gather) * (1.f - FMath::SmoothStep(0.55f, 1.f, In.Gather)) * (1.f - 0.65f * Moving) : 0.f; // a runner hardly dips
+    const float Drive = bOnGround ? FMath::SmoothStep(0.6f, 1.f, In.Gather) : 0.f;
     if (bAir)
     {
-        if (!bWasAir) { AirTime = 0.f; bJumped = In.VerticalSpeed > 0.8f; }
+        if (!bWasAir)
+        {
+            AirTime = 0.f;
+            bJumped = In.VerticalSpeed > 0.8f;
+            Leap = FMath::SmoothStep(1.2f, 3.5f, Now) * FMath::Max(0.f, In.LocalVel.X) / FMath::Max(Now, 0.1f);
+            Lead = S.Foot[0].X > S.Foot[1].X ? 0 : 1;
+        }
         AirTime += Dt;
-        FSample J = S;
-        Stand(Model, K, J);
-        const float Falls = FMath::SmoothStep(-0.5f, -3.f, In.VerticalSpeed); // arms come out on the way down
-        Arms(J, 0.28f + 0.2f * Falls, 0.16f, 0.3f);
-        J.Pelvis = FVector3f::ZeroVector;
-        // Knees come up a little going up, the legs reach for the ground coming down.
-        const float Tuck = FMath::Lerp(1.f, 0.35f, FMath::SmoothStep(0.5f, -2.5f, In.VerticalSpeed)) * FMath::SmoothStep(0.f, 0.15f, AirTime);
-        J.Foot[0] += FVector3f(0.07f, 0.f, 0.055f) * Tuck; // a heavy person in work boots: the legs hang
-        J.Foot[1] += FVector3f(-0.05f, 0.f, 0.025f) * Tuck;
-        J.Rot[15] = RotY(0.28f * Tuck);
-        J.Rot[18] = RotY(0.38f * Tuck);
-        J.Contact[0] = J.Contact[1] = 0.f;
-        // A short drop off a rut keeps walking.
-        Blend(S, J, bJumped ? FMath::SmoothStep(0.f, 0.08f, AirTime) : FMath::SmoothStep(0.12f, 0.35f, AirTime));
     }
-    bWasAir = bAir;
-    if (In.LandSeverity >= 0.f) { LandTime = 0.f; LandWeight = FMath::Clamp(0.7f + In.LandSeverity, 0.f, 1.f); }
+    if (In.LandSeverity >= 0.f) { LandTime = 0.f; LandWeight = FMath::Clamp(0.75f + In.LandSeverity, 0.f, 1.3f); }
     LandTime += Dt;
     // Down quickly, up slowly.
-    const float Landed = bOnGround ? LandWeight * FMath::SmoothStep(0.f, 0.09f, LandTime) * (1.f - FMath::SmoothStep(0.13f, 0.55f, LandTime)) * (1.f - 0.6f * Moving) : 0.f;
-    const float Squat = FMath::Max(Landed, In.Gather);
+    const float Landed = bOnGround ? LandWeight * FMath::SmoothStep(0.f, 0.10f, LandTime) * (1.f - FMath::SmoothStep(0.14f, 0.62f, LandTime)) * (1.f - 0.55f * Moving) : 0.f;
+    Squat = Ease(Squat, FMath::Max(Landed, Down), 32.f, Dt);
+    const float Rising = FMath::SmoothStep(-1.2f, 1.6f, In.VerticalSpeed), Falling = FMath::SmoothStep(0.4f, 3.f, -In.VerticalSpeed);
+    // A short drop off a rut keeps walking.
+    const float InAir = !bAir ? 0.f : bJumped ? FMath::SmoothStep(0.f, 0.10f, AirTime) : FMath::SmoothStep(0.12f, 0.35f, AirTime);
+    if (InAir > 0.f)
+    {
+        FSample J = S;
+        Stand(Model, K, J);
+        const float Tuck = FMath::SmoothStep(0.f, 0.24f, AirTime) * (1.f - 0.85f * Falling);
+        for (int32 I = 0; I < 2; ++I)
+        {
+            const float First = I == Lead ? 1.f : 0.f;
+            // From standing both knees rise, one a little before the other. At a run one leg goes ahead and the other trails.
+            const FVector3f Both(0.02f + 0.05f * First, 0.f, 0.13f + 0.05f * First);
+            const FVector3f Apart = I == Lead ? FVector3f(0.30f, 0.f, 0.20f) : FVector3f(-0.30f, 0.f, 0.17f);
+            J.Foot[I] += FMath::Lerp(Both, Apart, Leap) * Tuck;
+            // Coming down the feet reach a little ahead, the first one more.
+            J.Foot[I].X += Falling * FMath::Lerp(0.05f, I == Lead ? 0.22f : -0.12f, Leap);
+            // Toes still point down from the push, then come up to meet the ground.
+            const float Push = 1.f - FMath::SmoothStep(0.05f, 0.30f, AirTime);
+            const float Point_ = 0.55f * Push * (bJumped ? 1.f : 0.f) + Tuck * FMath::Lerp(0.22f, I == Lead ? -0.05f : 0.85f, Leap) - 0.12f * Falling;
+            J.Rot[I == 0 ? 15 : 18] = RotY(Point_) * J.Rot[I == 0 ? 15 : 18];
+            J.Contact[I] = 0.f;
+        }
+        J.Pelvis = FVector3f::ZeroVector;
+        Blend(S, J, InAir);
+    }
+    else if (Drive > 0.f)
+    {
+        for (int32 I = 0; I < 2; ++I)
+        {
+            S.Foot[I].Z += 0.07f * Drive * (1.f - Moving);
+            S.Rot[I == 0 ? 15 : 18] = RotY(0.5f * Drive * (1.f - Moving)) * S.Rot[I == 0 ? 15 : 18];
+        }
+    }
+    Touch = bAir ? InAir : Touch * FMath::Exp(-13.f * Dt);
+    for (int32 I = 0; I < 2; ++I)
+    {
+        FQuat4f& Turn = S.Rot[I == 0 ? 15 : 18];
+        if (bAir) { AirFoot[I] = S.Foot[I]; AirTurn[I] = Turn; }
+        else if (Touch > 0.01f && Moving > 0.2f)
+        {
+            S.Foot[I] = FMath::Lerp(S.Foot[I], AirFoot[I], Touch);
+            Turn = FQuat4f::Slerp(Turn, AirTurn[I], Touch);
+        }
+    }
+    bWasAir = bAir;
+    {
+        // Angles of the upper arm from hanging, forwards; the elbow adds its own.
+        const float Wound = Down * (1.f - Drive), Met = FMath::Clamp(Landed, 0.f, 1.f);
+        const float Busy = FMath::Clamp(FMath::Max3(FMath::Max(Down, Drive), InAir, Met), 0.f, 1.f);
+        float Swing = -0.80f * Wound + 1.15f * Drive, Bend = 0.35f + 0.35f * Drive, Wide = 0.20f;
+        if (bAir)
+        {
+            Swing = FMath::Lerp(0.40f, 1.15f, Rising);
+            Bend = FMath::Lerp(0.65f, 0.80f, Rising);
+            Wide = FMath::Lerp(0.55f, 0.30f, Rising) + 0.25f * FMath::SmoothStep(4.f, 8.f, -In.VerticalSpeed);
+        }
+        else if (Met > 0.f && In.Gather <= 0.f) { Swing = 0.10f + 0.40f * Met; Bend = 0.40f + 0.45f * Met; Wide = 0.22f + 0.22f * Met; }
+        const float Quick = bAir ? 13.f : 18.f;
+        for (int32 I = 0; I < 2; ++I)
+        {
+            // At a run the arm opposite to the first leg goes forward, the other one back.
+            const float Side = bAir ? FMath::Lerp(Swing, I != Lead ? Swing * 0.95f : -0.55f * Rising + 0.2f, 0.8f * Leap) : Swing;
+            ArmUp[I] = Busy > 0.01f ? Ease(ArmUp[I], Side, Quick, Dt) : 0.f;
+        }
+        ArmBend = Ease(ArmBend, Bend, Quick, Dt);
+        ArmOut = Ease(ArmOut, Wide, Quick, Dt);
+        ArmWeight = Ease(ArmWeight, Busy * (bAir ? 1.f : 1.f - 0.7f * Moving), Busy > 0.01f ? 20.f : 9.f, Dt);
+        if (ArmWeight > 0.002f)
+        {
+            FSample J = S;
+            for (int32 I = 0; I < 2; ++I)
+            {
+                const float Y = I == 0 ? -1.f : 1.f, A = ArmUp[I], B = A + ArmBend;
+                const int32 At = 6 + 4 * I;
+                Point(J, At, FVector3f(FMath::Sin(A), Y * ArmOut, -FMath::Cos(A)));
+                Point(J, At + 1, FVector3f(FMath::Sin(B), Y * (ArmOut - 0.14f), -FMath::Cos(B)));
+                Point(J, At + 2, FVector3f(FMath::Sin(B), Y * (ArmOut - 0.18f), -FMath::Cos(B)));
+                for (int32 N = At; N < At + 3; ++N) { S.Rot[N] = FQuat4f::Slerp(S.Rot[N], J.Rot[N], ArmWeight); }
+            }
+        }
+        AirLean = Ease(AirLean, bAir ? InAir * FMath::Lerp(0.16f, 0.10f, Rising) + 0.08f * Leap : -0.06f * Drive, 10.f, Dt);
+    }
     // ---- trunk and arms ----
     FTerraPoseResult P = Out;
     const float Uphill = FMath::Clamp(In.SlopePitch, -0.6f, 0.6f);
-    const float Lean = Moving * (Uphill * 0.4f + In.Sink * 1.1f + 0.07f * Jog) + In.Sink * 0.35f + 0.42f * Squat;
+    const float Lean = Moving * (Uphill * 0.4f + In.Sink * 1.1f + 0.07f * Jog) + In.Sink * 0.35f + 0.42f * Squat + AirLean;
     for (int32 I = 0; I < TrackBones; ++I)
     {
         const int32 B = TrackBone[I];
@@ -396,7 +474,7 @@ void FTerraHumanMocap::Apply(const FModel& Model, const FTerraAnimInput& In, flo
         Target[I] = Anim + FVector3f(0.f, 0.f, Height[I]);
     }
     PelvisDrop = Ease(PelvisDrop, bGroundKnown ? FMath::Clamp(FMath::Min3(Height[0], Height[1], 0.f), -0.35f, 0.f) : 0.f, 12.f, Dt);
-    Hips.Z += PelvisDrop - 0.19f * Squat;
+    Hips.Z += PelvisDrop - 0.21f * Squat + 0.05f * Drive * (1.f - Moving);
     Hips.X -= 0.07f * Squat;
     // Never further from a planted foot than the leg is long.
     for (int32 I = 0; I < 2; ++I)

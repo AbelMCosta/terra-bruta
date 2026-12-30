@@ -176,6 +176,7 @@ private:
     bool Worked(float x, float y) const { for (const Work& w : works) if (x > w.x0 && x < w.x1 && y > w.y0 && y < w.y1) return true; return false; }
     double carried = 0.0;                          // loose m3 in grains, at the last step
     float debt = 0.f, step = kGrainStep / kGrainSubsteps;
+    float toolSpeed = 0.f, topGrain = 0.f; // m/s of the fastest tool, m of the highest grain: what a grain can owe its speed to
     double time = 0.0;
     uint32_t rng = 0x2545F491u, nextId = 0;
     bool solving = false, wakeAll = false;      // wakeAll: a tool that may have carried soil is gone

@@ -645,8 +645,7 @@ void BucketBack()
     for (EVehicle type : {EVehicle::Excavator, EVehicle::WheelLoader})
     {
         const Press firm = lower(type, kGrounds[4]), sand = lower(type, kGrounds[0]), clay = lower(type, kGrounds[2]), mud = lower(type, {"mud", ESoil::Mud, 0.9f, 0.1f});
-        // The loader leans on its bucket with less weight: 12 cm against 18 to 20 in wet clay, right at 0.6.
-        Check(firm.deep < (type == EVehicle::WheelLoader ? 0.7f : 0.6f) * std::min(sand.deep, clay.deep) && (type == EVehicle::WheelLoader || mud.deep > std::max(sand.deep, clay.deep)), "firm clay carries the bucket best, loose sand and wet clay give way, mud most of all"); // the loader itself sinks in mud
+        Check(firm.deep < 0.6f * std::min(sand.deep, clay.deep) && (type == EVehicle::WheelLoader || mud.deep > std::max(sand.deep, clay.deep)), "firm clay carries the bucket best, loose sand and wet clay give way, mud most of all"); // the loader itself sinks in mud
         Check(firm.deep < 0.15f && firm.rise > 0.10f, "on firm ground the machine lifts itself instead of burying the bucket");
         const Press all[] = {firm, sand, clay, mud};
         for (const Press& r : all)

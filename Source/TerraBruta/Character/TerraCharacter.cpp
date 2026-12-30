@@ -14,7 +14,7 @@ using terra::ECharMove;
 namespace
 {
 constexpr float kTerraCharHalf = 90.f; // actor origin above the feet, cm
-constexpr float kWalkToDoor = 0.55f, kClimbIn = 0.9f, kClimbDown = 0.9f, kStepsIn = 2.8f, kStepsDown = 2.8f, kGather = 0.14f; // s
+constexpr float kWalkToDoor = 0.55f, kClimbIn = 0.9f, kClimbDown = 0.9f, kStepsIn = 2.8f, kStepsDown = 2.8f, kGather = 0.24f; // s
 }
 
 ATerraCharacter::ATerraCharacter()
@@ -198,7 +198,7 @@ void ATerraCharacter::TickOnFoot(float Dt)
     const FRotator Aim(CamPitch, CamYaw, 0.f);
     A.LookDir = FVector3f(Body.UnrotateVector(Aim.Vector()));
     A.Sink = S.mode == ECharMove::Ground ? S.sink : 0.f;
-    A.Gather = Gather >= 0.f ? FMath::SmoothStep(0.f, 1.f, Gather / kGather) : 0.f;
+    A.Gather = Gather >= 0.f ? Gather / kGather : 0.f;
     if (Alighting >= 0.f)
     {
         TickAlighting(Dt);

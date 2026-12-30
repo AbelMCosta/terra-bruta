@@ -46,10 +46,12 @@ void Machine::PressBack(float dt)
         const float side = (mid.x - a.x) * -dz + (mid.z - a.z) * dx > 0.f ? -1.f : 1.f; // away from the soil inside
         const Vec3 out = pose.rot.Rotate({-dz / len * side, 0.f, dx / len * side});
         const int parts = std::max(1, int(len / 0.42f + 0.999f));
+        // A plate at a slant touches with its lower edge, not with its middle: that edge stood 9 cm in firm ground before.
+        const float lower = 0.25f * Clamp(-pose.rot.Rotate({dx / len, 0.f, dz / len}).z / 0.15f, -1.f, 1.f);
         for (int j = 0; j < parts; ++j)
         {
-            const float at = (float(j) + 0.5f) / float(parts);
-            if (i == 0 && at * len < 0.25f) continue; // the lip carries this part
+            const float middleOf = (float(j) + 0.5f) / float(parts), at = middleOf + lower / float(parts);
+            if (i == 0 && middleOf * len < 0.25f) continue; // the lip carries this part
             for (int y = 0; y < across; ++y)
             {
                 if (n >= kBackPoints) return;

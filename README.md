@@ -14,6 +14,12 @@ O jogo está em desenvolvimento e o nome é provisório.
 
 ### 30 de dezembro de 2026
 
+<img src="docs/apresentacao/salto.jpg" alt="O salto parado e o salto a correr, passo a passo">
+
+**Salto novo.** A pessoa dobra os joelhos, balança os braços, sobe com impulso e recebe o chão com as pernas. A correr, salta de passada aberta e aterra já a correr.
+
+**Terra mais calma à frente da lâmina.** Os grãos espremidos já não saltam do monte com a máquina parada. O balde assenta na aresta e deixa de se enterrar em chão firme, e as rodas a patinar levantam menos barro.
+
 <table>
 <tr>
 <td width="50%"><img src="docs/apresentacao/tubos.jpg" alt="Tubo de betão por baixo de uma passagem de terra"><br><b>Tubos de betão.</b> Compram-se na loja, assentam-se no chão e tapam-se com terra. A água passa por dentro e a tua passagem deixa de ser uma barragem.</td>

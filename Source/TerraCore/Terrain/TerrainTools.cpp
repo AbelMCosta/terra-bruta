@@ -266,7 +266,8 @@ EdgeResult Terrain::CutEdge(const EdgeStroke& st)
                 }
                 else Shed(m, share, nullptr, at, out, 0.5f * g.cell, moist);
             }
-            for (float& e : m.eq) e /= area;            // Heap just in front of the face, further out once the face is covered.
+            for (float& e : m.eq) e /= area;
+            // Heap just in front of the face, further out once the face is covered.
             const float sign = backward ? -1.f : 1.f;
             float reach = backward ? sd + band + 0.75f * g.cell : -sd + 0.9f * g.cell;
             int dest = CellAt(px + sign * fx * reach, py + sign * fy * reach);
@@ -412,6 +413,16 @@ float VibrateSoil(ITerrain& t, const Vec3& pos, float radius, float pressurePa, 
     return static_cast<Terrain&>(t).Press(pos, radius, pressurePa, std::max(pressurePa, blowPa), dt);
 }
 
+// How high soil may be heaped beside a wheel: over the soil under it, and over the ground around. A machine that churns on one
+// spot climbs its own heap: measured from the wheel alone, the heap grew with it.
+static float RimTop(const Terrain& t, const Vec3& pos, float radius, float under, float rim)
+{
+    constexpr float kOver = 0.25f, kFar = 2.f; // m
+    float around = 0.f;
+    for (int k = 0; k < 8; ++k) around += 0.125f * t.HeightAt(pos.x + (radius + kFar) * std::cos(0.25f * kPi * k), pos.y + (radius + kFar) * std::sin(0.25f * kPi * k));
+    return std::min(under + rim, around + kOver);
+}
+
 float Terrain::Press(const Vec3& pos, float radius, float pressurePa, float packPa, float dt)
 {
     if (!(pressurePa > 0.f) || !(dt > 0.f)) return 0.f;
@@ -462,8 +473,9 @@ float Terrain::Press(const Vec3& pos, float radius, float pressurePa, float pack
     // Squeezed soil goes where it is free to rise, not onto what already stands high beside the wheel; with high ground all
     // around it has nowhere to go. Spread evenly, soaked clay that kept flowing back under a stuck wheel grew into pyramids.
     constexpr float kRim = 0.6f; // m above the soil under the wheel
+    const float top = RimTop(*this, pos, radius, meanIn, kRim);
     float open[256], space = 0.f;
-    for (int n = 0; n < nRing; ++n) space += open[n] = Clamp((meanIn + kRim - g.h[ring[n]]) / 0.15f, 0.f, 1.f);
+    for (int n = 0; n < nRing; ++n) space += open[n] = Clamp((top - g.h[ring[n]]) / 0.15f, 0.f, 1.f);
     const float give = std::min(1.f, 4.f * space / std::max(1, nRing));
 
     Mix moved;
@@ -571,7 +583,13 @@ void Terrain::Shear(const Vec3& pos, float radius, const Vec3& slip, float norma
     for (float e : m.eq) moved += e;
     Report(SoilEvent::Spin, Vec3(pos.x + tx * radius, pos.y + ty * radius, ground), Vec3(tx * 0.7f * std::min(v, 14.f), ty * 0.7f * std::min(v, 14.f), 0.5f + 0.3f * std::min(v, 14.f)),
            radius, moved, soil, moist);
-    Spread(Vec3(pos.x + tx * (radius + 0.35f), pos.y + ty * (radius + 0.35f), ground), 0.3f, m, moist);
+    // Against a bank that is high already the soil falls back under the wheel.
+    const Vec3 to(pos.x + tx * (radius + 0.35f), pos.y + ty * (radius + 0.35f), ground);
+    const float over = Clamp((RimTop(*this, pos, radius, ground, 0.4f) - HeightAt(to.x, to.y)) / 0.15f, 0.f, 1.f);
+    Mix back = m;
+    for (int s = 0; s < kSoilCount; ++s) { back.eq[s] *= 1.f - over; m.eq[s] *= over; }
+    if (over < 1.f) Spread(Vec3(pos.x, pos.y, ground), radius, back, moist);
+    if (over > 0.f) Spread(to, 0.3f, m, moist);
 }
 
 float Terrain::Fracture(const Vec3& pos, float radius, float energyJ)

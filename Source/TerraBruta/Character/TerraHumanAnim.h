@@ -34,7 +34,7 @@ struct FTerraAnimInput
     float SeatLean = -0.08f;      // rad, positive = forward
     float SeatElbows = 0.f;       // 0 low beside the body, 1 raised and out as on a motocross bike
     float Sink = 0.f;             // m the boots sink into the ground (mud)
-    float Gather = 0.f;           // 0..1 crouching before a jump
+    float Gather = 0.f;           // 0..1 through the wind-up of a jump: down, then up on the toes
 };
 
 struct FTerraPoseResult
