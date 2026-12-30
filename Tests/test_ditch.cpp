@@ -251,6 +251,30 @@ void Crust()
             Check(!seen || (hi[0] - lo[0] < 0.08f && hi[1] - lo[1] < 0.08f), "the remnant lies still in the bucket");
         }
 }
+// A full bucket tipped right out, then curled back: what is left in it and what is drawn?
+void Empty()
+{
+    const char* names[] = {"topsoil", "sand", "clay", "gravel", "mud"};
+    for (EVehicle type : {EVehicle::WheelLoader, EVehicle::Excavator})
+        for (int s = 0; s < 5; ++s)
+            for (float wet : {0.1f, 0.4f, 0.9f})
+            {
+                World w(60.f, 40.f);
+                auto v = w.Make(type, 30.f, 20.f);
+                const bool loader = type == EVehicle::WheelLoader;
+                w.Run(3.f, [&] { v->SetInput(loader ? Tool(1.f, 0.f) : Tool(1.f, 0.f, 0.f)); });
+                SoilLoad l; l.moisture = wet; l.volume[s] = loader ? 2.5f : 0.9f;
+                AddLoad(*v, l);
+                float least[2];
+                for (int k = 0; k < 2; ++k)
+                {
+                    const float dir = k ? 1.f : -1.f;
+                    w.Run(5.f, [&] { v->SetInput(loader ? Tool(0.f, dir) : Tool(0.f, 0.f, dir)); });
+                    least[k] = v->Load().Total();
+                }
+                std::printf("  %-9s %-7s moist %.1f: left %.3f then %.3f m3, drawn points %d\n", kNames[int(type)], names[s], wet, least[0], least[1], GetLoadProfile(*v).count);
+            }
+}
 void Trace()
 {
     World w(70.f, 24.f, 0.45f);
@@ -278,6 +302,7 @@ int main(int argc, char** argv)
     if (std::strstr("approach", what)) Approach();
     if (std::strstr("push", what)) Push();
     if (std::strstr("crust", what)) Crust();
+    if (std::strstr("empty", what)) Empty();
     if (argc > 1 && std::strstr("trace", what)) Trace();
     if (std::strstr("wet", what)) Wet();
     if (std::strstr("water", what)) Pumped();

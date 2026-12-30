@@ -192,7 +192,7 @@ void Machine::Spill(float dt)
     LastJv = curl;
     Shake = Clamp(Shake * (1.f - 0.02f * dt) + 0.35f * jerk, 0.f, 1.f);
     if (over <= 0.f) { if (over < -0.2f * S.tool.capacity) Shake = std::max(0.f, Shake - dt * 0.3f); return; }
-    const float stuck = have < 0.015f * S.tool.capacity ? 0.f : std::min(have, soil.stick * S.tool.capacity * (1.f - 0.7f * Shake));
+    const float stuck = have < 0.015f * S.tool.capacity ? 0.f : std::min(have, 0.5f * soil.stick * S.tool.capacity * (1.f - 0.7f * Shake));
     const float loose = std::min(over, have - stuck);
     if (loose <= 1e-5f) return;
     const float width = S.tool.width, depth = std::sqrt(loose / width);
@@ -211,7 +211,7 @@ LoadProfile Machine::Profile() const
     r.width = s.width;
     P2 up = ShellUp();
     float slope = St.slope;
-    if (const float loose = Smooth01((have / S.tool.capacity - 0.05f) / 0.10f); !bed && loose < 1.f)
+    if (const float loose = Smooth01((have / S.tool.capacity - 0.08f) / 0.10f); !bed && loose < 1.f)
     {
         // A remnant sticks to the bottom of the bucket and turns with it. Levelled like a full load it slid to and fro with every tilt.
         const P2 lip = s.p[0], back = s.p[s.n - 1];

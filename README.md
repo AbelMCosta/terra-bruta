@@ -18,7 +18,7 @@ O jogo está em desenvolvimento e o nome é provisório.
 
 **Todas as máquinas em todos os terrenos.** Um ensaio novo conduz as sete máquinas por seis tipos de solo, de seco a debaixo de água, em plano, em encosta e em lombas. Com ele, o cilindro e a mota deixaram de ficar presos em lama e areia molhada, e a escavadora vira mais depressa em andamento.
 
-**Concha limpa.** O resto de terra que fica na concha já não escorrega para a frente e para trás: fica colado ao fundo.
+**Concha limpa.** O resto de terra que fica na concha já não escorrega para a frente e para trás: fica colado ao fundo. Areia e brita saem todas; barro e lama deixam metade do que deixavam.
 
 **O pântano já se drena com uma vala.** A pá carregadora, o camião, o bulldozer e a escavadora deixam de ficar presos em terra molhada. A água que sobra infiltra-se pela lama, em vez de ficar em poças a alturas diferentes.
 
