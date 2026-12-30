@@ -159,11 +159,19 @@ void Machine::ShearCurve(int i, float dt)
     in.normalLoad = c.N / s.share;
     in.width = s.width;
     in.length = s.length;
+    float plough = 1.f;
     if (const float most = WorstMoisture(S, c.ground.soil); most < 1.f)
     {
         // Sunk into soaked ground, tyres, drum and tracks rest on a longer stretch and their lugs reach the firmer soil under the
         // slurry: machines of this kind are slow in a bog, but not trapped by any wet field.
-        in.length *= 1.f + Stretch(S) * Softness(c);
+        // In loose fill a big tyre sinks until it stands on more of its round: without this it spun on every gentle climb.
+        if (!s.steered && !S.tracked && s.radius > 0.f)
+        {
+            const float loose = Smooth01((0.6f - c.ground.compaction) / 0.4f);
+            in.length *= 1.f + Stretch(S) * std::max(Softness(c), loose);
+            plough = 1.f - 0.5f * loose;
+        }
+        else in.length *= 1.f + Stretch(S) * Softness(c);
         in.ground.moisture = std::min(in.ground.moisture, most);
         // The formula counts standing water as wetter ground still.
         if (c.ground.waterDepth > 0.02f) in.ground.moisture = std::max(0.f, in.ground.moisture - 0.3f);
@@ -171,7 +179,7 @@ void Machine::ShearCurve(int i, float dt)
     in.lugFactor = s.lug;
     in.forwardSpeed = c.vf;
     in.lateralSpeed = c.vl;
-    float wade = 0.f, plough = 1.f;
+    float wade = 0.f;
     if (s.knobs > 0.f)
     {
         // In loose sand and mud a soft tyre with tall knobs settles into its own trough and paddles: a longer print, and it rides up on what it throws back.
@@ -299,7 +307,10 @@ void Machine::Engine(float dt)
 
     if (S.trans == ETrans::Converter)
     {
-        const float ratio = dir < 0 ? S.reverse : S.gears[size_t(St.gear)];
+        // One long reverse gear stalled the engine on every loaded climb backwards: short below walking pace, long above it.
+        if (dir >= 0 || Speed > -1.0f) LowReverse = true;
+        else if (Speed < -1.6f) LowReverse = false;
+        const float ratio = dir < 0 ? (LowReverse && !S.tracked ? std::max(S.reverse, S.gears[0]) : S.reverse) : S.gears[size_t(St.gear)];
         const float turbine = mean * ratio * float(dir);
         if (dir != 0 && Running)
         {

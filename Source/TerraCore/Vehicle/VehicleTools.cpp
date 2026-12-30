@@ -495,6 +495,8 @@ float Machine::ArmSpeed(float wanted, float dt)
         else if (Arms == EArms::Floating) Arms = contact ? EArms::Pushing : EArms::Lowering;
     }
     else if (lever > -0.04f && (Arms == EArms::Lowering || Arms == EArms::Pushing)) Arms = contact ? EArms::Floating : EArms::Held;
+    // Driving with the lever at rest and the bucket dragging: it would lift the front wheels off their grip, so the arms give way.
+    if (Arms == EArms::Held && std::fabs(lever) < 0.05f && Speed > 0.1f && carried > 0.08f * (B[0].mass + B[1].mass) * kGravity) return 0.10f;
     if (Arms == EArms::Held || Arms == EArms::Pushing) return wanted;
 
     // Share of the front axle the ground may take over through the bucket; it stands about 1.6 times as far out.

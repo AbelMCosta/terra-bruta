@@ -35,6 +35,7 @@ public:
     VehicleTelemetry Telemetry() const override;
     SoilLoad TakeLoad() override;
     float Fill(SoilLoad& from); // straight into the tool
+    float BackLoad() const { return BackForce.z; } // N, what the ground carries through the back of the bucket
     float Receive(SoilLoad& from, const Vec3& at) { Machine* m = BedUnder(at); return m ? m->Fill(from) : 0.f; } // takes what fits
     Machine* BedUnder(const Vec3& at) const; // truck or trailer below `at`
     const SoilLoad& Load() const override { return St.load; }
@@ -217,6 +218,7 @@ private:
     // Loader arms on the ground. Lowering stops pushing at the ground, letting go floats, lowering again pushes in full.
     enum class EArms : uint32_t { Held, Lowering, Floating, Pushing };
     EArms Arms = EArms::Held;
+    bool LowReverse = true;     // loader and truck: the short reverse gear, for starting off and climbing
     float ArmContact = 0.f;     // s, the ground has carried the bucket within this time
     float BackTouching = 0.f;   // points in contact, smoothed: the stiffness is shared among them
     Transform LastGood;

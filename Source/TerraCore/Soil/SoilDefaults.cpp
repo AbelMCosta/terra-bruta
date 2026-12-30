@@ -76,7 +76,7 @@ SoilMaterial Mud()
     SoilMaterial m;
     m.density = 1650.f; m.swell = 1.20f; m.shrink = 0.92f; m.permeability = 1e-7f;
     m.cohesion = 9000.f; m.wetCohesion = 0.10f; m.dampCohesion = 0.f;
-    m.friction = 22.f; m.wetFriction = 0.28f; m.repose = 30.f; m.wetRepose = 0.22f;
+    m.friction = 27.f; m.wetFriction = 0.228f; m.repose = 30.f; m.wetRepose = 0.22f;
     m.restMoisture = 0.60f; m.dryingTime = 1800.f;
     m.crushStrength = 600.f;
     m.bekkerKc = 6.f; m.bekkerKphi = 900.f; m.bekkerN = 0.70f; m.wetBekker = 0.09f; m.shearK = 0.045f; m.wetShearK = 0.784f;
