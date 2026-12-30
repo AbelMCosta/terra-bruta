@@ -137,12 +137,13 @@ float WorstMoisture(const Spec& s, ESoil soil)
     case EVehicle::Compactor: most = 0.55f; break;
     case EVehicle::WheelLoader: most = 0.48f; break;
     case EVehicle::ArticulatedTruck: most = 0.62f; break;
+    case EVehicle::Trailer: most = 0.50f; break;
     default: return most;
     }
     if (soil == ESoil::Sand) return std::min(most, 0.35f); // damp sand is firm, and big tyres stand on it
     return soil == ESoil::Mud && !s.tracked ? most - 0.14f : most;
 }
-float Stretch(const Spec& s) { return s.tracked ? 1.f : s.type == EVehicle::DirtBike || s.type == EVehicle::Trailer ? 0.f : 1.5f; }
+float Stretch(const Spec& s) { return s.tracked ? 1.f : s.type == EVehicle::DirtBike ? 0.f : 1.5f; }
 template <class T> float Softness(const T& c) { return c.ground.soil == ESoil::Mud ? std::max(c.wet, Smooth01((c.ground.moisture - 0.3f) / 0.2f)) : c.wet; }
 }
 // Longitudinal soil force written as F = f0 + c (tread speed - ground speed), so that the wheel
@@ -230,7 +231,9 @@ void Machine::Shift(float turbine, float dt)
     float road = 0.f;
     for (const UnitSpec& u : S.units) if (u.driven) { road = std::fabs(Speed) / u.radius * S.gears[size_t(g)]; break; }
     if (!clutch && MaxSlip >= 0.6f) turbine = std::min(turbine, 1.3f * road);
-    if (g < top && turbine > up && MaxSlip < 0.6f && (clutch || road > 0.6f * up)) { ++St.gear; ShiftTimer = clutch ? 0.25f : 0.7f; }
+    // A full blade stays in the low gear: shifting up under it lost the way it had, down to a stand and back again.
+    const bool pushing = S.type == EVehicle::Dozer && g == 0 && Blade.draft > 0.35f * B[0].mass * kGravity;
+    if (g < top && !pushing && turbine > up && MaxSlip < 0.6f && (clutch || road > 0.6f * up)) { ++St.gear; ShiftTimer = clutch ? 0.25f : 0.7f; }
     else if (g > 0 && turbine * S.gears[size_t(g - 1)] / S.gears[size_t(g)] < down) { --St.gear; ShiftTimer = clutch ? 0.2f : 0.4f; }
 }
 

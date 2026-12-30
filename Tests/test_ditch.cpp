@@ -291,6 +291,7 @@ void Trace()
         for (const PartPose& p : v->Parts()) if (p.part == EPart::Blade) edge = v->ModelTransform().ToWorld(p.local.pos).z - top;
         const Vec3 p = v->ModelTransform().pos;
         std::printf("  %4.1f s x %.1f speed %.2f load %.1f t force %.0f kN blade part %.2f machine %.2f pitch %.2f ahead", 0.5f * (k + 1), p.x - w.At(0.f, 0.f).x, q.speed, q.loadMass * 1e-3f, q.bladeForce * 1e-3f, edge, p.z - top, q.pitch);
+        std::printf(" [rpm %.0f gear %d slip %.2f engine %.2f]", q.rpm, q.gear, q.slip, q.engineLoad);
         for (float d = 2.f; d < 6.f; d += 0.5f) std::printf(" %.2f", w.t->HeightAt(p.x + d, p.y) - top);
         std::printf("\n");
     }

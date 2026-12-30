@@ -192,7 +192,7 @@ void Machine::Spill(float dt)
     LastJv = curl;
     Shake = Clamp(Shake * (1.f - 0.02f * dt) + 0.35f * jerk, 0.f, 1.f);
     if (over <= 0.f) { if (over < -0.2f * S.tool.capacity) Shake = std::max(0.f, Shake - dt * 0.3f); return; }
-    const float stuck = have < 0.015f * S.tool.capacity ? 0.f : std::min(have, 0.5f * soil.stick * S.tool.capacity * (1.f - 0.7f * Shake));
+    const float stuck = have < 0.015f * S.tool.capacity ? 0.f : std::min(have, 0.35f * soil.stick * S.tool.capacity * (1.f - 0.7f * Shake));
     const float loose = std::min(over, have - stuck);
     if (loose <= 1e-5f) return;
     const float width = S.tool.width, depth = std::sqrt(loose / width);
@@ -420,7 +420,7 @@ void Machine::Dozer(float dt)
     // until it moves again, at most nearly level with the tracks: there it pushes its heap with hardly any digging. With the lever held down it digs in for as long as he wants.
     const bool level = m.rot.Rotate({1.f, 0.f, 0.f}).z > -0.21f && !TailUp(); // head down in a pit, lifting would turn it over its blade
     if (level && !In.autoGrade && std::fabs(In.hydraulic[0]) < 0.05f && In.throttle > 0.3f && (mid.z < T.HeightAt(m.pos.x, m.pos.y) + (std::fabs(Speed) < 0.2f ? 0.15f : -0.04f) || Blade.soil.cutDepth > 0.25f) && !Blade.soil.blockedByRock &&
-        Blade.draft > 0.15f * B[0].mass * kGravity && (MaxSlip > 0.3f || std::fabs(Speed) < 0.45f)) lift = std::max(lift, 0.08f + 0.5f * Clamp(Blade.soil.cutDepth - 0.25f, 0.f, 0.4f));
+        Blade.draft > 0.15f * B[0].mass * kGravity && (MaxSlip > 0.3f || std::fabs(Speed) < 0.65f)) lift = std::max(lift, (std::fabs(Speed) < 0.45f ? 0.16f : 0.08f) + 0.5f * Clamp(Blade.soil.cutDepth - 0.25f, 0.f, 0.4f));
     // Lever at rest in the soil: the blade keeps its height instead of nodding with the machine, which would climb over its own heap.
     const Vec3 nose = m.rot.Rotate({1.f, 0.f, 0.f});
     const bool hold = !In.autoGrade && std::fabs(In.hydraulic[0]) < 0.05f && In.throttle > 0.3f && CrestTimer <= 0.f && std::fabs(nose.z) < 0.35f && (Blade.soil.cutDepth > 0.01f || Blade.soil.surcharge > 0.10f);
@@ -571,6 +571,10 @@ void Machine::ExcavatorTool(float dt)
             const float dir = cmd[i] > 0.f ? 1.f : -1.f, load = std::max(0.f, against(pivots[i], upAxis, dir) + steel(i, pivots[i], dir));
             worst = std::max(worst, load / t.torque[i] * std::min(1.f, 4.f * std::fabs(cmd[i])));
             speed = cmd[i] * t.rate[i] * flow * Stall(load, t.torque[i]);
+            // Curled or pulled in close to the tracks, the back of the bucket would lever the machine up on end: he eases off
+            // while it carries more than the front can spare. Pressing down with the boom still lifts it, for those who want that.
+            if (i > 0 && BackForce.z > 0.f && Dot(BackTorque(m.ToWorld(pivots[i])), upAxis) * dir < 0.f)
+                speed *= Clamp((0.30f - BackForce.z / (B[0].mass * kGravity)) / 0.12f, 0.f, 1.f);
         }
         // Heavy booms do not jump: limit the acceleration.
         MoveJoint(i, Approach(Jv[i], speed, dt * 5.f * t.rate[i]), dt);

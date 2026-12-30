@@ -280,7 +280,7 @@ EdgeResult Terrain::CutEdge(const EdgeStroke& st)
             // standing up as a tower.
             float bite = 0.f;
             for (const float e : m.eq) bite += e;
-            const int parts = grains ? std::min(40, 1 + static_cast<int>(bite / 0.04f)) : 1;
+            const int parts = grains || st.capacity > 0.f ? std::min(40, 1 + static_cast<int>(bite / 0.04f)) : 1;
             for (float& e : m.eq) e /= float(parts);
             const Vec3 near(px + sign * fx * reach, py + sign * fy * reach, 0.f);
             for (int part = 0; part < parts; ++part)
