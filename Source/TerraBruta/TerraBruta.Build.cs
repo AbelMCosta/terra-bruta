@@ -11,6 +11,8 @@ public class TerraBruta : ModuleRules
             "ProceduralMeshComponent", "Niagara", "Slate", "SlateCore", "RenderCore", "RHI",
             "MeshDescription", "StaticMeshDescription", "Json", "PhysicsCore", "Chaos", "ChaosCore", "AudioExtensions"
         });
+        if (Target.Platform == UnrealTargetPlatform.Win64) { PublicSystemLibraries.AddRange(new[] { "dinput8.lib", "dxguid.lib" }); } // steering wheels
+        PrivateDependencyModuleNames.Add("ApplicationCore");
         RuntimeDependencies.Add("$(ProjectDir)/Data/..."); // loose files next to the packaged game
     }
 }

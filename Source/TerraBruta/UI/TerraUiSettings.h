@@ -26,5 +26,8 @@ public:
     UPROPERTY(config) bool bImperial = false;
     UPROPERTY(config) bool bFirstStepsDone = false;  // the guide for a new player was followed or hidden
     UPROPERTY(config) TArray<FString> Keys;          // changed keys as "Id=Key" (UI/TerraKeys.h)
+    UPROPERTY(config) TArray<FString> Devices;       // steering wheel and joysticks (Input/TerraWheel.h)
+    UPROPERTY(config) float WheelForce = 0.6f;       // 0..1
+    UPROPERTY(config) float WheelCurve = 1.f;        // 1..3, power: finer steering near the middle
     UPROPERTY(config) FString Language;              // code from TerraLanguage; empty = not chosen yet
 };

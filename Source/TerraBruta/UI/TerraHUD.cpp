@@ -1,9 +1,10 @@
-﻿#include "TerraHUD.h"
+#include "TerraHUD.h"
 
 #include "STerraCharEditor.h"
 #include "STerraGameHud.h"
 #include "STerraMap.h"
 #include "STerraMenu.h"
+#include "STerraDevices.h"
 #include "STerraKeys.h"
 #include "STerraSettings.h"
 #include "STerraShop.h"
@@ -298,6 +299,7 @@ TSharedRef<STerraScreen> ATerraHUD::MakeScreen(ETerraScreen Screen)
     {
     case ETerraScreen::Settings: return SNew(STerraSettings, this);
     case ETerraScreen::Keys: return SNew(STerraKeys, this);
+    case ETerraScreen::Devices: return SNew(STerraDevices, this);
     case ETerraScreen::Shop: return SNew(STerraShop, this);
     case ETerraScreen::Missions: return SNew(STerraMissions, this);
     case ETerraScreen::Character: return SNew(STerraCharEditor, this);
@@ -344,7 +346,7 @@ void ATerraHUD::ShowTop()
 
     // Shop, map, missions and the editor keep the world running (the preview needs to render).
     const bool bPause = bOpen && (Stack.Last() == ETerraScreen::Language || Stack.Last() == ETerraScreen::Main || Stack.Last() == ETerraScreen::Pause || Stack.Last() == ETerraScreen::Saves
-        || Stack.Last() == ETerraScreen::Loads || Stack.Last() == ETerraScreen::Settings || Stack.Last() == ETerraScreen::Keys);
+        || Stack.Last() == ETerraScreen::Loads || Stack.Last() == ETerraScreen::Settings || Stack.Last() == ETerraScreen::Keys || Stack.Last() == ETerraScreen::Devices);
     UGameplayStatics::SetGamePaused(this, bPause);
 
     if (bOpen)

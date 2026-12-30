@@ -1,4 +1,4 @@
-﻿// Owns every widget of the game and the menu navigation stack.
+// Owns every widget of the game and the menu navigation stack.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -13,7 +13,7 @@ class STerraScreen;
 class SWidget;
 class UTerraGameSubsystem;
 
-enum class ETerraScreen : uint8 { Language, Main, Pause, Saves, Loads, Settings, Keys, Shop, Missions, Character, Map };
+enum class ETerraScreen : uint8 { Language, Main, Pause, Saves, Loads, Settings, Keys, Devices, Shop, Missions, Character, Map };
 
 struct FTerraNotice
 {

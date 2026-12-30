@@ -1,4 +1,4 @@
-﻿// Driver input (Enhanced Input, created in code) and camera.
+// Driver input (Enhanced Input, created in code) and camera.
 #include "Vehicles/TerraVehicleActor.h"
 
 #include "Camera/CameraComponent.h"
@@ -8,6 +8,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Game/TerraGameSubsystem.h"
 #include "GameFramework/PlayerController.h"
+#include "Input/TerraWheel.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
@@ -171,7 +172,9 @@ void ATerraVehicleActor::ReadInput(float Dt)
     const float Flip = Ui.bInvertY ? -1.f : 1.f;
     const bool bExcavator = VehicleType == ETerraVehicle::Excavator;
 
-    float A = Axis(ToolA), B = Axis(ToolB), C = Axis(ToolC), D = Axis(ToolD);
+    // Steering wheel, pedals and joysticks add to the keys; their levers mean the same as the tool keys.
+    const auto Wheel = [](ETerraAxis Which) { return TerraWheel::Value(Which); };
+    float A = Axis(ToolA) + Wheel(ETerraAxis::LeverA), B = Axis(ToolB) + Wheel(ETerraAxis::LeverB), C = Axis(ToolC) + Wheel(ETerraAxis::LeverC), D = Axis(ToolD) + Wheel(ETerraAxis::LeverD);
     // Mouse: while a button is held the mouse is that hand's lever; it returns to neutral when released.
     const FVector2D Mouse = Axis2(Look), Ls = Axis2(StickL), Rs = Axis2(StickR);
     const bool bGrip[2] = { Held(GripA), Held(GripB) };
@@ -188,9 +191,9 @@ void ATerraVehicleActor::ReadInput(float Dt)
     auto Lever = [](double V) { return FMath::Abs(V) < 0.08 ? 0.f : float(V); };
 
     terra::VehicleInput In;
-    In.throttle = FMath::Clamp(Axis(Throttle), -1.f, 1.f);
-    In.steer = FMath::Clamp(Axis(Steer) + (bExcavator && bPadA ? 0.f : float(Ls.X * FMath::Abs(Ls.X))), -1.f, 1.f);
-    In.brake = FMath::Clamp(Axis(Brake), 0.f, 1.f);
+    In.throttle = FMath::Clamp(Axis(Throttle) + Wheel(ETerraAxis::Gas) * (TerraWheel::Reversing() ? -1.f : 1.f), -1.f, 1.f);
+    In.steer = FMath::Clamp(Axis(Steer) + Wheel(ETerraAxis::Steer) + (bExcavator && bPadA ? 0.f : float(Ls.X * FMath::Abs(Ls.X))), -1.f, 1.f);
+    In.brake = FMath::Clamp(Axis(Brake) + Wheel(ETerraAxis::Brake), 0.f, 1.f);
     In.handbrake = Axis(Hand) > 0.5f;
     float H[4] = {};
     switch (VehicleType)
@@ -222,6 +225,9 @@ void ATerraVehicleActor::ReadInput(float Dt)
 
     ApplyGrading(In, Dt);
     Machine->SetInput(In);
+    const terra::VehicleTelemetry Now = Machine->Telemetry();
+    TerraWheel::Drive(Now.speed, FMath::Clamp((Now.roll - LastRoll) / FMath::Max(Dt, 0.005f), -3.f, 3.f), VehicleType == ETerraVehicle::Dozer || bExcavator);
+    LastRoll = Now.roll;
     bBraking = In.brake > 0.05f || In.throttle * Machine->Telemetry().speed < -0.1f;
 
     if (!bGrip[0] && !bGrip[1])

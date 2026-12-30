@@ -16,6 +16,10 @@ O jogo está em desenvolvimento e o nome é provisório.
 
 <img src="docs/apresentacao/salto.jpg" alt="O salto parado e o salto a correr, passo a passo">
 
+**Volantes, pedais e joysticks.** O jogo aceita volantes e joysticks de qualquer marca que o Windows reconheça. Os da Logitech começam já com direção, acelerador e travão; nos outros, escolhes a linha e moves o comando. Fica em Pausa, "Volante e joysticks", com força no volante e marcha-atrás na caixa de velocidades. Ainda só foi ensaiado com aparelhos simulados: se tiveres um, diz como correu.
+
+![A página do volante e dos joysticks](docs/apresentacao/volante.jpg)
+
 **Jogo novo sem onda.** Ao começar um jogo novo, a zona encharcada ao lado do estaleiro soltava uma onda para cima da estrada. Agora a água fica nas poças.
 
 **Salto novo.** A pessoa dobra os joelhos, balança os braços, sobe com impulso e recebe o chão com as pernas. A correr, salta de passada aberta e aterra já a correr.

@@ -43,6 +43,7 @@ public:
 
     UPROPERTY(EditAnywhere) ETerraVehicle VehicleType = ETerraVehicle::Dozer; // set before FinishSpawning
 
+    const terra::VehicleInput& GivenInput() const { return Given; }
     terra::IVehicle* Core() const { return Machine.get(); } // null after ReleaseSimulation
     void ReleaseSimulation();
     APawn* Driver() const;
@@ -159,6 +160,7 @@ private:
     float Dirt = 0.12f, Wet = 0.f, SurfaceTimer = 0.f;
     float Impact = 0.f;
     static constexpr int32 GiveCount = 12;
+    float LastRoll = 0.f;
     terra::VehicleInput Given;      // by the driver, before any automatic help
     float DoorHeld = 0.f;
     float Hold[GiveCount] = {};    // position of each control, follows the driver at the speed of a hand

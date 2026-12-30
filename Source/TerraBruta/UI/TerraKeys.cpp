@@ -1,4 +1,4 @@
-﻿#include "UI/TerraKeys.h"
+#include "UI/TerraKeys.h"
 
 #include "TerraTypes.h"
 #include "UI/TerraUiSettings.h"
@@ -108,6 +108,7 @@ void Save()
 namespace TerraKeys
 {
 FKey Get(ETerraKey Key) { return Now()[int32(Key)]; }
+const TCHAR* Id(ETerraKey Key) { return Slot(Key).Id; }
 const TCHAR* Pad(ETerraKey Key) { return Slot(Key).Pad; }
 int32 Group(ETerraKey Key) { return Slot(Key).Group; }
 FText Label(ETerraKey Key) { return KeyName(Get(Key)); }

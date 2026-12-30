@@ -162,6 +162,7 @@ void STerraMenu::Construct(const FArguments& InArgs, ATerraHUD* InHud)
         AddButton(LOCTEXT("Character", "Personagem"), Open(ETerraScreen::Character), true);
         AddButton(LOCTEXT("Settings", "Definições"), Open(ETerraScreen::Settings), true);
         AddButton(LOCTEXT("Keys", "Teclas"), Open(ETerraScreen::Keys), true);
+        AddButton(LOCTEXT("Devices", "Volante e joysticks"), Open(ETerraScreen::Devices), true);
         if (bTitle)
         {
             AddButton(LOCTEXT("Language", "Idioma (Language)"), Open(ETerraScreen::Language), true);

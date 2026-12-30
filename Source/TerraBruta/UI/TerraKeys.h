@@ -1,4 +1,4 @@
-﻿// The keys the player can change: one table for the controls, the hints on the screen and the page that edits them.
+// The keys the player can change: one table for the controls, the hints on the screen and the page that edits them.
 // Gamepad buttons, the mouse levers and Esc are fixed. Saved as "Id=Key" in UTerraUiSettings::Keys.
 #pragma once
 
@@ -23,6 +23,7 @@ FKey Get(ETerraKey Key);                    // EKeys::Invalid: none
 FText Name(ETerraKey Key);                  // what it does
 FText KeyName(const FKey& Key);
 FText Label(ETerraKey Key);                 // name of its current key, for hints
+const TCHAR* Id(ETerraKey Key);             // in the settings file
 const TCHAR* Pad(ETerraKey Key);            // the fixed gamepad button, "" if none
 int32 Group(ETerraKey Key);                 // 0 always, 1 moving, 2 on foot, 3 machine, 4 placing
 
