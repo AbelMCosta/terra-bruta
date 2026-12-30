@@ -69,3 +69,10 @@ Ferramentas (scratchpad da sessao): charshots\chara.ps1 (-Build -Mats -Shots -Ta
 - Gola fechada com uma tampa de pano (close_neck em cloth.py): deixa de se ver o interior do tronco ao olhar para baixo.
 
 - 29/12, colarinho: a pele do pescoco desce por baixo da gola a toda a volta (M_Human_Skin recorta os ombros da cabeca por uma abertura NeckF/NeckS/NeckB que o cloth.py mede e grava em MI_*_Skin); a gola alarga ate 2 cm (homem) e o colete termina abaixo dela. Por resolver: F4 com um setor curto 0.7 cm (numerico, nao visto nas fotos); 1 ponto do colete fora da gola nos homens.
+
+## Corpo e roupa (2026-12-30)
+- Relevo do tecido nos materiais (RELIEF em cloth.py): dobras, costuras, bolsos, fecho; as articulacoes vem de DressPerson (JSh, JEl, JKn, JFt).
+- Buraco debaixo do queixo: a regra que corta os ombros da cabeca (mats.py, M_Human_Skin; kept em cloth.py) deixa agora a pele da frente. Visto nas 10 caras.
+- Manga cosida a camisa (sew), colete e camisa sem amolgados (relax), camisa da mulher solta.
+- Fraco: a bainha da manga curta do homem ainda tem pequenas ondas; primeira pessoa por ver com a roupa nova.
+- Para refazer so os corpos: exportar M1_FullBody e F1_FullBody, cloth.py, own.py.

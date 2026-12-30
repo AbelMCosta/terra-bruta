@@ -330,8 +330,9 @@ def renormal(body, g):
             g["nrm"][i] = norm(fresh[i])
 
 
-def hang(body, g, slope):
-    """The front of the vest is stiff: it spans the chest from one side to the other and falls straight from it."""
+def hang(body, g, slope, side=100.0):
+    """The front of the vest is stiff: it spans the chest from one side to the other and falls straight from it.
+    Beyond side (cm from the middle) are the sleeves, which stay as they are."""
     top = body.J["spine_04"][2] + 14
     front = [i for i, p in enumerate(g["pos"]) if p[1] > body.J["spine_03"][1] and g["nrm"][i][1] > 0.1 and body.waist < p[2] < top]
     peak = {}
@@ -351,9 +352,72 @@ def hang(body, g, slope):
             continue
         want = wide[k] - (slope * (bust - z) if z <= bust else 0.6 * (z - bust))
         if want > y:  # above the chest the cloth lies on the shoulders again
-            w = smooth(0.1, 0.45, g["nrm"][i][1]) * (1 - smooth(bust + 1, bust + 8, z))
+            w = smooth(0.1, 0.45, g["nrm"][i][1]) * (1 - smooth(bust + 1, bust + 8, z)) * (1 - smooth(side - 4, side, abs(x)))
             g["pos"][i] = (x, y + (want - y) * w, z)
     renormal(body, g)
+
+
+def relax(body, g, share, times, forward=False):
+    """Evens out dents and sharp bulges where share(point) > 0; cut edges stay where they are. forward: only fills dents
+    in the front, so that nothing worn below comes through."""
+    pos, n = g["pos"], g["outer"]
+    fixed = {i for e in g["edge"] for i in e}
+    near = {}
+    for t in g["tri"]:
+        if max(t) < n:
+            for k in range(3):
+                near.setdefault(t[k], set()).update((t[k - 1], t[k - 2]))
+    part = [(i, share(pos[i])) for i in near if i not in fixed]
+    part = [(i, w) for i, w in part if w > 0]
+    for _ in range(times):
+        new = [(i, add(pos[i], mul(sub(mul((sum(pos[j][0] for j in near[i]), sum(pos[j][1] for j in near[i]), sum(pos[j][2] for j in near[i])),
+                                           1.0 / len(near[i])), pos[i]), 0.6 * w))) for i, w in part]
+        for i, q in new:
+            pos[i] = (pos[i][0], max(pos[i][1], q[1]), pos[i][2]) if forward else q
+    renormal(body, g)
+
+
+def sew(body, upper, lower, share, along, times):
+    """Two parts that meet in a cut become one skin there: the ring of the cut is evened out with the cloth on both sides
+    of it and shaded as one, so that no step shows. share(point): where, 0 to 1. along(point): the way the limb runs;
+    nothing moves that way, or the hem of a short sleeve would fray."""
+    stitch(upper, lower)
+    cut = {i for e in upper["edge"] for i in e}
+    ends = {i for e in lower["edge"] for i in e}
+    name = {j: (0, i) for i in cut for j in ends if math.dist(upper["pos"][i], lower["pos"][j]) < 0.02}
+    at, near, faces = {}, {}, []
+    for side, g in enumerate((upper, lower)):
+        for t in g["tri"]:
+            if max(t) >= g["outer"]:
+                continue
+            ids = [name.get(i, (1, i)) if side else (0, i) for i in t]
+            for i, v in zip(ids, t):
+                at.setdefault(i, g["pos"][v])
+            faces.append(ids)
+            for k in range(3):
+                near.setdefault(ids[k], set()).update((ids[k - 1], ids[k - 2]))
+    joined = set(name.values())
+    fixed = {(0, i) for i in cut} - joined | {(1, j) for j in ends if j not in name}
+    part = [(i, share(p)) for i, p in at.items() if i not in fixed]
+    part = [(i, w) for i, w in part if w > 0]
+    for _ in range(times):
+        new = []
+        for i, w in part:
+            move = sub(mul(tuple(sum(at[j][k] for j in near[i]) for k in range(3)), 1.0 / len(near[i])), at[i])
+            d = along(at[i])
+            new.append((i, add(at[i], mul(sub(move, mul(d, dot(move, d))), 0.5 * w))))
+        at.update(new)
+    fresh = {}
+    for ids in faces:
+        n = cross(sub(at[ids[1]], at[ids[0]]), sub(at[ids[2]], at[ids[0]]))
+        for i in ids:
+            fresh[i] = add(fresh.get(i, (0.0, 0.0, 0.0)), mul(n, -1) if body.flip else n)
+    for i, _ in part:
+        targets = [(lower if i[0] else upper, i[1])] + [(lower, j) for j, v in name.items() if v == i]
+        for g, k in targets:
+            g["pos"][k], g["nrm"][k] = at[i], norm(fresh[i])
+    unreal.log("MHPROBE sewn: %d of %d + %d points of the cut, %d evened" % (len(name), len(cut), len(ends), len(part)))
+
 
 # Along the boot: how far from the heel, half width, top of the upper.
 LAST = [(0.0, 0.50, 7.5), (0.03, 0.82, 10.2), (0.12, 0.95, 11.8), (0.28, 1.0, 12.0), (0.42, 0.95, 11.2), (0.56, 0.98, 9.6),
@@ -582,7 +646,8 @@ def kept(body, p, rim):  # the rule of M_Human_Skin
     r = math.hypot(x, y)
     c = y / max(r, 0.01)
     limit = rim[1] + ((rim[0] if c > 0 else rim[2]) - rim[1]) * c * c
-    return r < limit or p[2] > body.J["neck_01"][2] + 0.5 + 4.0
+    front = smooth(0.2, 0.7, c)  # under the chin the skin comes far forward: it is not shoulder
+    return r < limit or p[2] > body.J["neck_01"][2] + 0.5 + 4.0 - 4.0 * front
 
 
 def set_opening(who, heads, rim):
@@ -819,7 +884,8 @@ def build(who, size):
         k = smooth(WZ + 1, WZ + 5, p[2]) * (1 - smooth(uz - 16, uz - 10, p[2])) * (1 - smooth(ux - 7, ux - 3, abs(p[0])))
         return o - (o - min(o, 0.5)) * k
     shirt = garment(b, lambda i: True, shirtfields + [lambda p: cut - armpos(p)], 8, under_vest, slot="shirt")
-    out.append(garment(b, arm, shirtfields + [lambda p: armpos(p) - cut], 8, shirt_off, slot="sleeve"))
+    sleeve = garment(b, arm, shirtfields + [lambda p: armpos(p) - cut], 8, shirt_off, slot="sleeve")
+    out.append(sleeve)
     out.append(garment(b, arm, [lambda p: armpos(p) - (cut - 2.0), lambda p: 0.5 - b.wrist(p)], 0, lambda p, n: 0.05, rim=0, slot="arms"))
     # The hands at rest hang below the waist: the shirt field above must not take the legs with them.
     heads = head_skin(b, who)
@@ -833,7 +899,18 @@ def build(who, size):
     collar_band(b, shirt)
     band = (band, len(shirt["pos"]))
     if who[0] == "M":  # hangs from the widest part of the chest instead of following it in under each side
-        hang(b, shirt, 0.15)
+        hang(b, shirt, 0.15, ux)
+    else:  # a work shirt hangs loose; it does not cling
+        hang(b, shirt, 0.10, ux)
+        relax(b, shirt, lambda p: (1 - smooth(ux - 4, ux, abs(p[0]))) * smooth(J["spine_03"][1], J["spine_03"][1] + 4.0, p[1]) * smooth(WZ + 6, WZ + 12, p[2]) * (1 - smooth(uz - 8, uz - 2, p[2])), 40, True)
+    for g in (shirt, sleeve):  # the hem of the short sleeve runs straight round the arm
+        for i in {i for e in g["edge"] for i in e}:
+            p = g["pos"][i]
+            if abs(armpos(p) - cut) < 2.0:
+                s_ = b.side(p)
+                g["pos"][i] = add(p, mul(norm(sub(J["lowerarm_" + s_], sho[s_])), cut - armpos(p)))
+    sew(b, shirt, sleeve, lambda p: 1 - smooth(3.0, 7.0, abs(armpos(p) - cut)) if armpos(p) > 0 else 0.0,
+        lambda p: norm(sub(J["lowerarm_" + b.side(p)], sho[b.side(p)])), 14)
     close_neck(b, shirt)
     out.append(shirt)
     cut_at = KN + 7.0  # where shorts end
@@ -843,6 +920,7 @@ def build(who, size):
         loosen(b, half_)
     stitch(upper, lower)
     gusset(b, upper)
+    relax(b, upper, lambda p: (1 - smooth(8.0, 13.0, abs(p[0]))) * smooth(b.crotch - 2, b.crotch + 4, p[2]) * (1 - smooth(b.crotch + 10, b.crotch + 17, p[2])), 10)
     for half_ in (upper, lower):
         renormal(b, half_)
     out += [upper, lower]
@@ -867,7 +945,9 @@ def build(who, size):
         lambda p: ux + 4.0 - 5.5 * smooth(uz - 18, uz - 7, p[2]) - abs(p[0]) if p[2] > uz - 18 else 1.0,
         vneck], 8,  # smoothed like the shirt, so that it always lies over it
         lambda p, n: shirt_off(p, n) + 1.5 - 0.8 * smooth(uz - 10, uz - 2, p[2]), rim=0.6, slot="vest")
-    hang(b, vest, 0.15 if who[0] == "M" else 0.16)
+    hang(b, vest, 0.15 if who[0] == "M" else 0.10)
+    # No dent where the cloth leaves the chest or spans the belly.
+    relax(b, vest, lambda p: smooth(J["spine_03"][1], J["spine_03"][1] + 4.0, p[1]) * smooth(WZ + 6, WZ + 12, p[2]) * (1 - smooth(uz - 8, uz - 2, p[2])), 40, True)
     hem(b, vest, 0.45)
     widen(b, vest, line, wide)
     unreal.log("MHPROBE widened %s%d at most %.1f cm" % (who[0], size, max(wide)))
@@ -883,6 +963,71 @@ struct H { static float h(float3 p) { p = frac(p * 0.3183099 + 0.1); p *= 17.0; 
     return lerp(lerp(lerp(h(i), h(i + float3(1,0,0)), f.x), lerp(h(i + float3(0,1,0)), h(i + float3(1,1,0)), f.x), f.y),
                 lerp(lerp(h(i + float3(0,0,1)), h(i + float3(1,0,1)), f.x), lerp(h(i + float3(0,1,1)), h(i + float3(1,1,1)), f.x), f.y), f.z); } };
 """
+
+
+# The relief of each cloth, cm out of the surface, in the pose the body was made in: p is P with x mirrored to the left side.
+# Joints come from the game (DressPerson): shoulder, elbow, knee, ankle. Folds are sharp on top and wide between.
+RELIEF_HEAD = """
+struct K { float3 Sh, El, Kn, Ft; float W;
+  static float ridge(float3 q) { float d = 2.0 * H::n(q) - 1.0; return 1.0 - sqrt(d * d + 0.05); } // rounded: a knife edge reads as a cut
+  static float wave(float a) { float s = 0.5 + 0.5 * sin(a); return s * s; }
+  static float line_(float d, float w) { d /= w; return exp(-d * d); }
+  static float box(float2 q, float2 c, float2 half_) { float2 d = half_ - abs(q - c); return smoothstep(0.0, 0.4, min(d.x, d.y)); }
+  float arm(float3 P, float3 p) {
+    float3 d = normalize(El - Sh), side = cross(d, float3(0, 1, 0));
+    float te = dot(p - El, d), u = dot(p - Sh, side), v = p.y - Sh.y, warp = 6.0 * H::n(P * 0.10);
+    float r = 0.70 * exp(-te * te / 75.0) * wave(te * 1.05 + warp + v * 0.28);
+    r += 0.80 * ridge(float3(te * 0.075, u * 0.24, v * 0.24) + warp * 0.10);
+    r += 0.30 * smoothstep(12.0, 20.0, te) * wave(te * 1.35 + warp);
+    return r; }
+  float h(float3 P) { float3 p = float3(abs(P.x), P.y, P.z); float r = 0.0, warp = 6.0 * H::n(P * 0.10);
+%s
+    return r; } };
+"""
+LEG = """
+    float t = saturate((p.z - Ft.z) / (Kn.z - Ft.z)), dz = p.z - Kn.z;
+    float ax = lerp(Ft.x, Kn.x, t), ay = lerp(Ft.y, Kn.y, t), dy = p.y - ay;
+    r += 0.75 * ridge(float3(P.x * 0.19, P.y * 0.19, P.z * 0.045) + warp * 0.08);
+    r += 0.65 * exp(-dz * dz / 80.0) * wave(dz * 0.95 + warp + dy * 0.35);
+    float bottom = p.z - Ft.z - 10.0;
+    r += 0.80 * exp(-bottom * bottom / 60.0) * wave(p.z * 1.05 + warp * 1.2 + p.x * 0.25);
+    r -= 0.22 * line_(dy, 0.35) * smoothstep(ax - 1.0, ax + 3.0, p.x);
+    r += 0.18 * box(float2(p.x, p.z), float2(ax, Kn.z), float2(6.5, 14.0)) * step(ay, p.y);
+"""
+RELIEF = {
+    "M_Cloth_Sleeve": "r = arm(P, p);",
+    "M_Cloth_Shirt": """
+    float out_ = smoothstep(Sh.x + 1.0, Sh.x + 6.0, p.x);
+    float trunk = 0.45 * ridge(float3(P.x * 0.20, P.y * 0.20, P.z * 0.05) + warp * 0.08) + 0.25 * ridge(P * 0.12);
+    r = lerp(trunk, arm(P, p), out_) - 0.25 * line_(p.x - Sh.x - 1.5, 0.35) * step(Sh.z - 16.0, p.z);
+    r += 0.12 * step(p.x, 1.6) * step(0.0, p.y);""",
+    "M_Cloth_Shin": LEG,
+    "M_Cloth_Trousers": LEG + """
+    float2 c = float2(p.x, p.z - (W - 21.0)); float far = length(c);
+    r += 0.30 * exp(-far * far / 260.0) * smoothstep(2.0, 6.0, far) * wave(atan2(c.y, c.x) * 7.0 + warp);
+    r -= 0.25 * line_(p.x, 0.3) * step(W - 20.0, p.z);
+    float hip = smoothstep(Kn.x + 3.0, Kn.x + 5.0, p.x);
+    r += hip * (0.40 * box(float2(dy, p.z), float2(0.0, W - 43.0), float2(7.0, 9.0)) + 0.30 * box(float2(dy, p.z), float2(0.0, W - 36.0), float2(7.6, 2.6)));
+    r += 0.28 * step(p.y, ay) * box(float2(p.x, p.z), float2(8.5, W - 16.0), float2(5.2, 6.5));
+    float2 a = float2(9.0, W - 4.0), b = float2(15.0, W - 17.0) - a, q = float2(p.x, p.z) - a;
+    r -= 0.35 * step(ay, p.y) * line_(length(q - b * saturate(dot(q, b) / dot(b, b))), 0.35);
+    r += 0.10 * smoothstep(W - 5.0, W - 4.6, p.z);""",
+    "M_Cloth_Vest": """
+    r = 1.10 * ridge(float3(P.x * 0.11, P.y * 0.11, P.z * 0.04) + warp * 0.06) + 0.45 * ridge(P * 0.12);
+    float low = p.z - W - 10.0;
+    r += 0.40 * exp(-low * low / 60.0) * wave(p.z * 0.75 + warp + p.x * 0.18);
+    float s = max(smoothstep(2.6, 2.3, abs(p.z - W - 6.0)), smoothstep(2.6, 2.3, abs(p.z - W - 14.0)));
+    r += 0.10 * max(s, smoothstep(1.7, 1.4, abs(p.x - 10.5)) * step(W + 14.0, p.z));
+    r += step(0.0, p.y) * (0.22 * smoothstep(0.7, 0.4, p.x) - 0.15 * line_(p.x - 1.4, 0.25));
+    r += step(0.0, P.y) * step(0.0, P.x) * (0.25 * box(float2(p.x, p.z), float2(5.2, W + 27.0), float2(3.2, 5.0)) + 0.2 * box(float2(p.x, p.z), float2(5.2, W + 31.0), float2(3.6, 1.5)));""",
+    "M_Cloth_Boots": "r = 0.14 * ridge(P * 0.30) + 0.05 * ridge(P * 0.9) + 0.18 * exp(-pow((p.z - Ft.z - 1.0) / 4.0, 2.0)) * wave(p.z * 1.6 + warp);",
+    "M_Cloth_Gloves": "r = 0.16 * ridge(P * 0.45) + 0.06 * ridge(P * 1.1);",
+    "M_Cloth_Belt": "float m = p.z - (W - 1.5); r = 0.08 * smoothstep(1.7, 1.5, abs(m)) + 0.05 * ridge(P * 0.7) + 0.15 * step(p.x, 2.6) * step(0.0, p.y) * smoothstep(0.9, 1.2, max(p.x * 0.55, abs(m) * 0.8));",
+}
+
+
+def relief(name):
+    return RELIEF_HEAD % RELIEF.get(name, "r = 0.04 * ridge(P * 0.8);") + "K k_; k_.Sh = JSh; k_.El = JEl; k_.Kn = JKn; k_.Ft = JFt; k_.W = Waist;\n"
 
 
 def material(name, color, rough, weave, code="", spec=0.1, bib=False, chest=False):
@@ -924,26 +1069,47 @@ def material(name, color, rough, weave, code="", spec=0.1, bib=False, chest=Fals
     mask2 = node("ComponentMask", r=True, g=True, b=True, a=False)
     lib.connect_material_expressions(second, "", mask2, "")
     inputs.append(("C2", mask2))
+    for n_, v in (("JSh", (17.0, -3.0, 141.0)), ("JEl", (36.0, -4.0, 121.0)), ("JKn", (11.0, 0.0, 50.0)), ("JFt", (13.0, -4.0, 8.0))):
+        at = node("VectorParameter", parameter_name=n_, default_value=unreal.LinearColor(*v, 0.0))
+        only = node("ComponentMask", r=True, g=True, b=True, a=False)
+        lib.connect_material_expressions(at, "", only, "")
+        inputs.append((n_, only))
     # weave: threads per cm; wear: paler, dustier patches.
-    base = NOISE + """
+    base = NOISE + relief(name) + """
 float thread = H::n(P * %f) - 0.5;
 float wear = H::n(P * 0.09) * 0.6 + H::n(P * 0.35) * 0.4 - 0.5;
 // Overalls: a bib and two straps of the second colour over the shirt.
 float bib = step(0, P.y) * step(abs(P.x), 12.0) * step(P.z, Waist + 26.0);
 float strap = step(abs(abs(P.x) - 9.5), 2.2) * step(Waist, P.z);
-float3 c = lerp(C, C2, Bib * max(bib, strap)) * (1.0 + thread * 0.22 + wear * 0.28);
+float3 c = lerp(C, C2, Bib * max(bib, strap)) * (1.0 + thread * 0.16 + wear * %f);
+c *= lerp(0.62, 1.10, saturate(k_.h(P) * 1.1)); // the bottom of a fold keeps the dust and the shade
 float dust = saturate(1.0 - P.z / 45.0) * H::n(P * 0.22);
 c = lerp(c, float3(0.16, 0.10, 0.055), dust * 0.45);
 c = lerp(c, float3(0.085, 0.052, 0.028), Dirt * saturate(H::n(P * 0.13) * 1.6 + saturate(1.0 - P.z / 90.0) - 0.45));
 c *= 1.0 - 0.4 * Wet;
-c *= %f; // work cloth stays deep in full sun
+c *= %f; // light enough to show its folds in the shade
 %s
 return c;
-""" % (weave, 1.0 if name in ("M_Cloth_Vest", "M_Cloth_Gloves") else 0.8, code)
+""" % (weave, 0.10 if name == "M_Cloth_Vest" else 0.24, 1.0 if name in ("M_Cloth_Vest", "M_Cloth_Gloves") else 1.2, code)
     assert lib.connect_material_property(custom(base, inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT3), "", MP.MP_BASE_COLOR)
     r = custom(NOISE + "float r = %f + (H::n(P * 0.8) - 0.5) * 0.18;\n%s\nreturn r;" % (rough, ROUGH.get(name, "")), inputs, unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     assert lib.connect_material_property(r, "", MP.MP_ROUGHNESS)
     assert lib.connect_material_property(node("Constant", r=spec), "", MP.MP_SPECULAR)
+    # The relief tilts the normal: its slope over the surface, from the change of place from one pixel to the next.
+    m.set_editor_property("tangent_space_normal", False)
+    here = node("WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE_NO_OFFSETS)
+    bumps = NOISE + relief(name) + """
+const float e = 0.12; float h0 = k_.h(P);
+float3 g = float3(k_.h(P + float3(e, 0, 0)) - h0, k_.h(P + float3(0, e, 0)) - h0, k_.h(P + float3(0, 0, e)) - h0) / e;
+float3 px = ddx(P), py = ddy(P), wx = ddx(Here), wy = ddy(Here);
+g *= saturate(1.6 - 1.2 * max(length(px), length(py))); // far away a pixel is wider than a fold
+float3 a = cross(wy, N), b = cross(N, wx); float det = dot(wx, a);
+float3 slope = sign(det) * (dot(g, px) * a + dot(g, py) * b) / max(abs(det), 1e-8);
+float steep = length(slope); slope *= min(1.0, 1.1 / max(steep, 1e-4));
+return normalize(N - slope);
+"""
+    tilt = custom(bumps, inputs + [("Here", here), ("N", node("VertexNormalWS"))], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    assert lib.connect_material_property(tilt, "", MP.MP_NORMAL)
     if chest:  # (chest: how far behind the mesh middle the front goes, cm) the wearer's own eyes, looking down, see past the chest: its front is pressed back; the shadow keeps it
         own = node("ScalarParameter", parameter_name="OwnView", default_value=0.0)
         ahead = node("VectorParameter", parameter_name="OwnForward", default_value=unreal.LinearColor(0.0, 0.0, 0.0, 0.0))

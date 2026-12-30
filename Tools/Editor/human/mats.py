@@ -193,7 +193,7 @@ put(const(m, 0.18), MP.MP_OPACITY)
 # BrimZ, BrimK and MeasuredEyeZ do nothing here: people.py stores each head's measures in them and the game reads them.
 # Below the collar top only what fits inside its opening is kept (NeckF, S, B: set per head by cloth.py): the shoulders
 # of a preset head are wider than our bodies and would stick out.
-put(custom(m, "float2 d = float2(P.x, P.y - NeckY); float r = length(d), k = d.y / max(r, 0.01); return P.z > NeckZ - 3.5 + 0.0 * (BrimZ + BrimK + MeasuredEyeZ) && (P.z > NeckZ + 4.0 || r < lerp(NeckS, k > 0 ? NeckF : NeckB, k * k)) ? 1 : 0;", [("P", hi), ("NeckZ", scalar(m, "NeckZ", 148.0)), ("NeckY", scalar(m, "NeckY", -2.0)), ("NeckF", scalar(m, "NeckF", 9.0)), ("NeckS", scalar(m, "NeckS", 8.0)), ("NeckB", scalar(m, "NeckB", 8.0)),
+put(custom(m, "float2 d = float2(P.x, P.y - NeckY); float r = length(d), k = d.y / max(r, 0.01); return P.z > NeckZ - 3.5 + 0.0 * (BrimZ + BrimK + MeasuredEyeZ) && (P.z > NeckZ + 4.0 - 4.0 * smoothstep(0.2, 0.7, k) || r < lerp(NeckS, k > 0 ? NeckF : NeckB, k * k)) ? 1 : 0;", [("P", hi), ("NeckZ", scalar(m, "NeckZ", 148.0)), ("NeckY", scalar(m, "NeckY", -2.0)), ("NeckF", scalar(m, "NeckF", 9.0)), ("NeckS", scalar(m, "NeckS", 8.0)), ("NeckB", scalar(m, "NeckB", 8.0)),
     ("BrimZ", scalar(m, "BrimZ", 172.0)), ("BrimK", scalar(m, "BrimK", 0.12)), ("MeasuredEyeZ", scalar(m, "MeasuredEyeZ", 166.0))], V1), MP.MP_OPACITY_MASK)
 pore = sample(m, micro, node(m, "TextureCoordinate", u_tiling=26.0, v_tiling=26.0))
 put(custom(m, "return normalize(float3(N.xy + P.xy * 0.35, N.z));", [("N", (bump, "RGB")), ("P", (pore, "RGB"))]), MP.MP_NORMAL)

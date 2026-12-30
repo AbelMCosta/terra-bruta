@@ -25,6 +25,10 @@ O jogo está em desenvolvimento e o nome é provisório.
 </tr>
 </table>
 
+<img src="docs/apresentacao/roupa.jpg" alt="Dois trabalhadores com a roupa nova" width="60%">
+
+**Roupa a sério.** As calças, a camisa e o colete têm agora dobras nos joelhos e nos cotovelos, costuras, bolsos e fecho, e caem soltos em vez de se colarem ao corpo. O pescoço ficou fechado em todas as caras.
+
 **Pirâmides de barro: acabaram.** Uma máquina presa em barro encharcado fazia crescer montes de quase dois metros ao acelerar. O barro espremido pelas rodas agora só vai para onde há espaço, e fica lama normal à volta.
 
 **A estrada já mostra o que fazes.** A percentagem da missão sobe a cada passagem do cilindro. Antes, cada troço só contava depois de calcado de lado a lado. O jogo também avisa onde a terra está molhada demais para calcar.

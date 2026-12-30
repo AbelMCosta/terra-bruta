@@ -1,4 +1,4 @@
-﻿// The person made from the MetaHuman Creator core data (Tools/Editor/human): skinned head and dressed body, card grooms.
+// The person made from the MetaHuman Creator core data (Tools/Editor/human): skinned head and dressed body, card grooms.
 // Only engine classes: no plugin is needed at run time. Without the assets the built-in human is used.
 #include "TerraHumanComponent.h"
 
@@ -130,7 +130,11 @@ void UTerraHumanComponent::DressPerson()
     }
 
     const TArray<FName> BodySlots = MetaBody->GetMaterialSlotNames();
-    const FLinearColor Under(0.035f, 0.048f, 0.072f);
+    // Where the cloth folds: the relief of the clothes (cloth.py) is drawn around these joints.
+    const USkeletalMesh* Dressed = Cast<USkeletalMesh>(MetaBody->GetSkinnedAsset());
+    auto Joint = [Dressed](const TCHAR* Bone) { const FVector At = RefBone(Dressed, Bone).GetLocation(); return FLinearColor(FMath::Abs(At.X), At.Y, At.Z, 0.f); };
+    const FLinearColor Shoulder = Joint(TEXT("upperarm_l")), Elbow = Joint(TEXT("lowerarm_l")), Knee = Joint(TEXT("calf_l")), Ankle = Joint(TEXT("foot_l"));
+    const FLinearColor Under(0.055f, 0.078f, 0.120f);
     for (int32 S = 0; S < BodySlots.Num(); ++S)
     {
         const FString Slot = BodySlots[S].ToString();
@@ -160,6 +164,10 @@ void UTerraHumanComponent::DressPerson()
         else if (Slot == TEXT("vest")) { Mid->SetVectorParameterValue(TEXT("Color"), L.JacketColor); }
         else if (Slot == TEXT("trousers") || bShin) { Mid->SetVectorParameterValue(TEXT("Color"), L.TrousersColor); }
         else if (Slot == TEXT("hands")) { Mid->SetVectorParameterValue(TEXT("Color"), L.Gloves == 2 ? FLinearColor(0.20f, 0.09f, 0.03f) : FLinearColor(0.32f, 0.19f, 0.055f)); }
+        Mid->SetVectorParameterValue(TEXT("JSh"), Shoulder);
+        Mid->SetVectorParameterValue(TEXT("JEl"), Elbow);
+        Mid->SetVectorParameterValue(TEXT("JKn"), Knee);
+        Mid->SetVectorParameterValue(TEXT("JFt"), Ankle);
         Mid->SetScalarParameterValue(TEXT("Waist"), Waist);
         Mid->SetScalarParameterValue(TEXT("Dirt"), Dirt);
         Mid->SetScalarParameterValue(TEXT("Wet"), Wet);
