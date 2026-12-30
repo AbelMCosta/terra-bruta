@@ -127,6 +127,35 @@ void Weather()
     Check(std::fabs(t.TotalMass() - mass) < 1.0, "weather moves no soil");
 }
 
+// A new game begins with its water at rest: the wet ground beside the depot once let go a wave of 30 cm over the road.
+void NewGame()
+{
+    std::printf("The first half minute of a new game\n");
+    Terrain t((TerrainConfig()));
+    const Grid& g = t.Data();
+    const std::vector<float> first = g.water;
+    std::vector<MapPoi> pois;
+    std::vector<MapScatter> scatter;
+    GetMapLayout(TerrainConfig(), t, pois, scatter);
+    std::vector<float> most = first;
+    for (int k = 1; k <= 1800; ++k)
+    {
+        t.Step(1.f / 60.f);
+        if (k % 15 == 0) for (size_t i = 0; i < most.size(); ++i) most[i] = std::max(most[i], g.water[i]);
+    }
+    float up = 0.f, flooded = 0.f;
+    for (size_t i = 0; i < most.size(); ++i)
+    {
+        up = std::max(up, most[i] - first[i]);
+        flooded += (first[i] <= 0.f && most[i] > 0.05f) * g.cell * g.cell;
+    }
+    int puddles = 0;
+    for (const MapPoi& p : pois) if (p.type == MapPoi::WetGround) puddles += Look(t, p, WantOf(p.type).soil).wet > 0.02f;
+    std::printf("  water rises by %.2f m at most, %.0f m2 of dry ground under more than 5 cm, %d wet places with puddles\n", up, flooded, puddles);
+    Check(up < 0.12f && flooded < 40.f, "no wave runs over the map");
+    Check(puddles >= 2, "the wet places keep their puddles");
+}
+
 struct Dig { float fill, force, work, sink, rut, wall, stones; double mass; };
 // The most even 14 m strip of an area without puddles; `firm`: where a driver would work, out of the soaked hollows.
 Vec3 Strip(const ITerrain& t, const MapPoi& p, ESoil soil, float& yaw, bool firm = false)
@@ -269,7 +298,8 @@ int main(int argc, char** argv)
     const auto runs = [part](int k) { return part < 0 || part == k; };
     std::vector<MapPoi> pois;
     if (runs(1)) Weather();
-    if (part != 1)
+    if (runs(4)) NewGame();
+    if (part != 1 && part != 4)
     {
         Terrain t((TerrainConfig()));
         std::vector<MapScatter> scatter;

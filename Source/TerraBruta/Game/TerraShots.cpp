@@ -84,6 +84,7 @@ void UTerraShots::Prepare()
 
     const FVector Pawn = GetWorld()->GetFirstPlayerController()->GetPawn()->GetActorLocation();
     const FVector Ahead = GetWorld()->GetFirstPlayerController()->GetPawn()->GetActorForwardVector();
+    const FVector Wet = Game->PoiLocation(terra::MapPoi::WetGround), WetMid = 0.5 * (Wet + Depot), WetSide = FVector(Wet.Y - Depot.Y, Depot.X - Wet.X, 0.0).GetSafeNormal2D();
     Views = {
         {TEXT("01_player"), FVector::ZeroVector, FVector::ZeroVector, 3.f},   // the player's own camera and HUD
         {TEXT("02_dig_action"), Ground(Site + FVector(300.f, -650.f, 0.f), 2.2f), Site + FVector(250.f, 0.f, 0.f), 4.f},
@@ -100,6 +101,8 @@ void UTerraShots::Prepare()
         {TEXT("10_hills"), Ground(Strip + FVector(-1500.f, -1500.f, 0.f), 3.f), Ground(Strip + FVector(2500.f, 1500.f, 0.f), 0.f), 3.f},
         {TEXT("11_hills_wide"), Ground(Depot + FVector(2500.f, 5500.f, 0.f), 14.f), Ground(Depot + FVector(-3500.f, 2500.f, 0.f), 0.f), 3.f},
         {TEXT("12_hills_back"), Ground(Depot + FVector(-3500.f, 4500.f, 0.f), 6.f), Ground(Depot + FVector(1500.f, 5500.f, 0.f), 0.f), 3.f},
+        {TEXT("13_new_game"), Ground(WetMid + WetSide * 2600.f, 14.f), WetMid, 1.f},    // the wet ground beside the depot: its water stays there
+        {TEXT("14_new_game_later"), Ground(WetMid + WetSide * 2600.f, 14.f), WetMid, 15.f},
         {TEXT("09_rain"), Ground(Site + FVector(300.f, -650.f, 0.f), 2.2f), Site + FVector(250.f, 0.f, 0.f), 10.f},
     };
     // -TerraOnly=08b,08c: just these views, after the first one.

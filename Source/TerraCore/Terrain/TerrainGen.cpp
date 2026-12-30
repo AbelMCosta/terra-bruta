@@ -1,6 +1,10 @@
 // World generator: an original valley with a stream, bog, cliff, ore lenses and work pads.
 // Any change here alters saved games: bump kGeneratorVersion in TerrainSave.cpp.
 #include "TerrainImpl.h"
+#include <vector>
+#include <utility>
+#include <queue>
+#include <functional>
 
 namespace terra
 {
@@ -551,6 +555,47 @@ void GenerateGrid(const TerrainConfig& cfg, Grid& g, TerrainPool& pool)
             g.h[i] = ColumnHeight(c, g.comp[i]);
         }
     });
+    // A puddle stands only as high as the lowest way out of it. The pad of the depot and the road cut the rim of the wet
+    // ground beside them: filled to its level all the same, it ran out as a wave when a new game began.
+    for (const Site& s : kSites)
+    {
+        if (s.type != MapPoi::WetGround) continue;
+        const float cx = S * s.u, cy = S * (Axis(s.u) + s.off), reach = S * (s.r + 9.f);
+        const int x0 = std::max(0, int((cx - reach - g.origin.x) / g.cell)), x1 = std::min(g.nx - 1, int((cx + reach - g.origin.x) / g.cell));
+        const int y0 = std::max(0, int((cy - reach - g.origin.y) / g.cell)), y1 = std::min(g.ny - 1, int((cy + reach - g.origin.y) / g.cell));
+        const int wide = x1 - x0 + 1, high = y1 - y0 + 1;
+        if (wide < 3 || high < 3) continue;
+        std::vector<float> spill(size_t(wide) * high, 1e9f); // from the edge inwards, lowest first
+        using Way = std::pair<float, int>;
+        std::priority_queue<Way, std::vector<Way>, std::greater<Way>> open;
+        const auto reached = [&](int x, int y, float from)
+        {
+            const int k = y * wide + x;
+            if (spill[k] < 1e9f) return;
+            spill[k] = std::max(from, g.h[size_t(y0 + y) * g.nx + x0 + x]);
+            open.push({spill[k], k});
+        };
+        for (int x = 0; x < wide; ++x) { reached(x, 0, -1e9f); reached(x, high - 1, -1e9f); }
+        for (int y = 0; y < high; ++y) { reached(0, y, -1e9f); reached(wide - 1, y, -1e9f); }
+        while (!open.empty())
+        {
+            const Way way = open.top();
+            open.pop();
+            const int x = way.second % wide, y = way.second / wide;
+            if (x > 0) reached(x - 1, y, way.first);
+            if (x < wide - 1) reached(x + 1, y, way.first);
+            if (y > 0) reached(x, y - 1, way.first);
+            if (y < high - 1) reached(x, y + 1, way.first);
+        }
+        for (int y = 0; y < high; ++y)
+            for (int x = 0; x < wide; ++x)
+            {
+                const int i = (y0 + y) * g.nx + x0 + x;
+                if (g.water[i] <= 0.f || Locate((g.origin.x + (x0 + x) * g.cell) * inv, (g.origin.y + (y0 + y) * g.cell) * inv).stream < 6.f) continue;
+                const float w = std::min(g.water[i], spill[size_t(y) * wide + x] - g.h[i]);
+                g.water[i] = w < 0.01f ? 0.f : w;
+            }
+    }
     // The stream enters at the +X border and leaves at -X.
     for (int y = 0; y < g.ny; ++y)
     {

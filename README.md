@@ -16,6 +16,8 @@ O jogo está em desenvolvimento e o nome é provisório.
 
 <img src="docs/apresentacao/salto.jpg" alt="O salto parado e o salto a correr, passo a passo">
 
+**Jogo novo sem onda.** Ao começar um jogo novo, a zona encharcada ao lado do estaleiro soltava uma onda para cima da estrada. Agora a água fica nas poças.
+
 **Salto novo.** A pessoa dobra os joelhos, balança os braços, sobe com impulso e recebe o chão com as pernas. A correr, salta de passada aberta e aterra já a correr.
 
 **Terra mais calma à frente da lâmina.** Os grãos espremidos já não saltam do monte com a máquina parada. O balde assenta na aresta e deixa de se enterrar em chão firme, e as rodas a patinar levantam menos barro.

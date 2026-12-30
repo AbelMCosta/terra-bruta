@@ -114,6 +114,7 @@ As restantes (conceito novo, combate, história, eventos, gestão de equipas) fi
 
 ## Estado em 30/12/2026
 
+- **Onda ao começar um jogo novo:** o terreno encharcado ao lado do estaleiro nascia cheio até à altura da borda, mas o aterro do estaleiro e a estrada cortam essa borda. A água (até 34 cm) saía no primeiro segundo. `TerrainGen.cpp` enche agora cada poça só até à saída mais baixa. Teste: `test_areas 4 x`. As gravações guardam a água toda e não mudam.
 - **Pirâmides de barro:** reproduzidas em `test_heaps` (carregadora e camião a patinar em barro encharcado: 1,9 m). A causa era `Terrain::Press`: o barro espremido repartia-se por igual em volta da roda, mesmo sobre o que já estava alto. Agora só sobe até 0,6 m acima do fundo da roda: e no máximo 0,25 m acima do terreno à volta (`RimTop`), também para o que a roda arranca a patinar. Montes de 0,3 a 0,5 m em frente (limite 0,6); até 0,75 m a virar no mesmo sítio com as rodas enterradas, e aí param (limite 0,8).
 - **Balde em chão firme:** a física tocava no solo a meio de cada chapa e a aresta ficava 9 cm enterrada. Agora toca na aresta de baixo (`PressBack`): 3 cm. O limite do teste voltou a 0,6.
 - **Missão da estrada:** cada ponto conta de metade da compactação pedida até à totalidade; declive, piso desigual e água contam metade. Num jogo guardado real passou de 9 % para 68 % e sobe com cada passagem (`-TerraRoadReport=<jogo>`). A meta continua nos 95 %.
